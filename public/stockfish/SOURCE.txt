@@ -1,0 +1,10 @@
+Stockfish.js 19.0.2, single-threaded lite build
+
+The JavaScript and WebAssembly assets are unmodified from the release at
+https://github.com/nmrugg/stockfish.js/releases/tag/v19.0.2
+
+Corresponding source and build instructions:
+https://github.com/nmrugg/stockfish.js/tree/v19.0.2
+https://github.com/nmrugg/stockfish.js/archive/refs/tags/v19.0.2.tar.gz
+
+The GNU General Public License is included in Copying.txt.

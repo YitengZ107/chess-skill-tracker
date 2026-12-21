@@ -33,9 +33,14 @@ control to request up to 100 or 300 games.
 
 Tactical Execution measures mate-in-one opportunities. Opening Theory measures
 moves in the first 16 moves of a game using the [Lichess opening catalogue](https://github.com/lichess-org/chess-openings/tree/48a8c0e733facfdc9a3723fe882e51ec28014074)
-(CC0). Each score is an observed share of qualifying moves. Skills without a
-detector or a qualifying opportunity appear as unmeasured. Chess.com and Lichess
-are independent of Knightly.
+(CC0). The remaining five skills use Stockfish.js 19 in a browser worker.
+Positions qualify based on direct pressure, quiet piece moves, pawn breaks,
+even trades, or low endgame material. The engine compares the played move with
+available alternatives. A decision can count once toward each skill it tests,
+including when a book move or a mate-in-one chance also calls on another skill.
+Scores are estimates from a bounded search, with no reference player cohort.
+A skill appears as unmeasured when the game window has no qualifying position.
+Chess.com and Lichess are independent of Knightly.
 
 ## Check and build
 
@@ -55,6 +60,8 @@ src/Charts.jsx    Accessible SVG rating and fingerprint charts
 src/data.js       Deterministic sample data and pure interactions
 src/playerApi.js  Public Chess.com and Lichess profile and game requests
 src/gameAnalysis.js   Opening and mate-in-one decisions from game moves
+src/engineSkills.js   Position classification and evaluation for five skills
+src/stockfish.js      Stockfish UCI worker connection
 src/analysisWorker.js  Game import and analysis off the browser's main thread
 src/styles.css    Responsive design system
 tests/            Node.js built-in tests
@@ -65,9 +72,10 @@ PROJECT_SPEC.md   Product requirements and implementation phases
 
 ## Next implementation phase
 
-Add persistent game analysis and asynchronous Stockfish jobs for deeper tactics
-and the remaining skills. The live fingerprint currently runs in a browser
-worker, so it works with the static frontend and requires no API token.
+Add persistent analysis, deeper tactical detectors, and calibration against
+comparable players. The live fingerprint runs in browser workers and requires
+no API token. The [Stockfish.js release and corresponding source](https://github.com/nmrugg/stockfish.js/releases/tag/v19.0.2)
+are also recorded with the assets in `public/stockfish`.
 
 See [PROJECT_SPEC.md](PROJECT_SPEC.md) for the recovered product direction and scope.
 

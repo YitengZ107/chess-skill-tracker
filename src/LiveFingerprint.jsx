@@ -33,6 +33,7 @@ export function LiveFingerprint({ platformId, username, mode, limit }) {
 
   const { status } = analysis
   const complete = status === 'complete' && analysis.analyzed > 0
+  const error = status === 'error' ? analysis.message : analysis.engineError
 
   return (
     <section className="panel fingerprint-panel live-fingerprint" aria-labelledby="live-fingerprint-heading">
@@ -48,23 +49,26 @@ export function LiveFingerprint({ platformId, username, mode, limit }) {
       </div>
       <div role="status">
         {status === 'fetching' && <p className="search-pending">Fetching recent rated games…</p>}
+        {status === 'preparing' && <p className="search-pending">Replaying games and checking opening lines…</p>}
         {status === 'analyzing' && (
           <p className="search-pending">
-            {formatCount(analysis.analyzed)} of {formatCount(analysis.imported)} games analyzed
+            Stockfish evaluated {formatCount(analysis.evaluated)} of {formatCount(analysis.analyzed)} games
             {analysis.skipped > 0 && ` · ${formatCount(analysis.skipped)} unreadable`}
           </p>
         )}
         {status === 'empty' && <p className="search-pending">No completed rated {mode.toLowerCase()} games found.</p>}
         {status === 'complete' && !complete && <p className="search-pending">The imported games could not be read.</p>}
       </div>
-      {status === 'error' && (
+      {error && (
         <div>
-          <p className="search-error" role="alert">{analysis.message}</p>
+          <p className="search-error" role="alert">
+            {analysis.engineError ? `${error} Opening and tactical results are available below.` : error}
+          </p>
           <button
             className="button button-outline live-retry"
             onClick={() => {
               setAnalysis({ status: 'fetching' })
-              setAttempt(attempt + 1)
+              setAttempt(attempt => attempt + 1)
             }}
           >
             Retry analysis

@@ -1091,14 +1091,16 @@ export default function App() {
             <p>
               Tactical Execution counts mate-in-one opportunities. Opening
               Theory counts moves that match the reference in the first 16
-              moves. Each percentage uses the opportunities available in the
-              analyzed games.
+              moves. Stockfish evaluates the five other skills by comparing
+              your moves with alternatives in qualifying positions. One move
+              can count toward several skills. A trade can answer a threat and
+              preserve a winning endgame at the same time.
             </p>
             <h3>How we’ll keep it honest</h3>
             <p>
-              Calculation depth will be an estimate. Predicted strength and
-              percentiles will only become real features after calibration
-              against sufficient player data.
+              Each score uses the opportunities that came up in the analyzed
+              games. Engine scores are estimates from a short search and
+              have yet to be calibrated against other players.
             </p>
             <button
               className="button button-primary"

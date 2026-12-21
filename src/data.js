@@ -40,31 +40,31 @@ export const SKILL_AXES = [
     id: 'defense',
     name: 'Defensive Resourcefulness',
     axisLabel: 'Defense',
-    description: 'Measures whether you find moves that meet a concrete threat and keep your position playable.',
+    description: 'Checks whether you keep the position playable when your king or a piece is under a direct threat.',
   },
   {
     id: 'maneuvering',
     name: 'Piece Maneuvering',
     axisLabel: 'Pieces',
-    description: 'Looks at how well you improve your pieces or restrict your opponent’s pieces in quiet positions.',
+    description: 'Compares your move with the engine’s strongest continuations when improving or repositioning a piece is the best plan.',
   },
   {
     id: 'pawnBreaks',
     name: 'Pawn Break Timing',
     axisLabel: 'Pawns',
-    description: 'Assesses when to break pawn tension by looking at how a change in structure affects your position.',
+    description: 'Compares starting a pawn exchange with holding the tension, then checks how well your choice preserves the position.',
   },
   {
     id: 'simplification',
     name: 'Simplification',
     axisLabel: 'Trades',
-    description: 'Assesses when trading or keeping pieces preserves an advantage or leads to a better ending.',
+    description: 'Checks the quality of your choice when an even piece trade and keeping pieces on the board are both options.',
   },
   {
     id: 'endgames',
     name: 'Endgame Technique',
     axisLabel: 'Endgame',
-    description: 'Measures whether your decisions preserve a win or hold a draw in technical endgames.',
+    description: 'Checks whether your moves preserve an engine-estimated win or draw in positions with little material.',
   },
 ]
 

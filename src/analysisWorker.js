@@ -1,5 +1,7 @@
 import { analyzeGames, createOpeningBook } from './gameAnalysis.js'
+import { analyzeEngineSkills } from './engineSkills.js'
 import { fetchRecentGames } from './playerApi.js'
+import { createStockfish } from './stockfish.js'
 
 self.onmessage = async ({ data }) => {
   try {
@@ -9,14 +11,30 @@ self.onmessage = async ({ data }) => {
       return
     }
 
-    function reportProgress(analyzed, skipped) {
-      self.postMessage({ status: 'analyzing', analyzed, skipped, imported: games.length })
-    }
-    reportProgress(0, 0)
+    self.postMessage({ status: 'preparing' })
     const { default: catalogue } = await import('./opening-lines.json')
     const openingBook = createOpeningBook(catalogue.lines)
-    const result = analyzeGames(games, openingBook, reportProgress)
-    self.postMessage({ status: 'complete', ...result })
+    const analyzedGames = []
+    const totals = analyzeGames(games, openingBook, undefined, game => analyzedGames.push(game))
+    if (!analyzedGames.length) {
+      self.postMessage({ status: 'complete', ...totals })
+      return
+    }
+
+    function reportProgress(evaluated) {
+      self.postMessage({ status: 'analyzing', evaluated, ...totals })
+    }
+    reportProgress(0)
+    let engine
+    try {
+      engine = await createStockfish()
+      const engineSkills = await analyzeEngineSkills(analyzedGames, engine.evaluate, reportProgress)
+      self.postMessage({ status: 'complete', ...totals, ...engineSkills })
+    } catch (error) {
+      self.postMessage({ status: 'complete', ...totals, engineError: error.message })
+    } finally {
+      engine?.terminate()
+    }
   } catch (error) {
     self.postMessage({ status: 'error', message: error.message })
   }

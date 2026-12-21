@@ -20,7 +20,7 @@ export function createOpeningBook(lines) {
   return book
 }
 
-export function analyzeGames(games, openingBook, onProgress = () => {}) {
+export function analyzeGames(games, openingBook, onProgress = () => {}, onAnalyzedGame = () => {}) {
   const gameBoard = new Chess()
   const position = new Chess()
   const totals = {
@@ -52,6 +52,7 @@ export function analyzeGames(games, openingBook, onProgress = () => {}) {
         }
       })
       totals.analyzed += 1
+      onAnalyzedGame({ color: game.color, moves })
     } else {
       totals.skipped += 1
     }
