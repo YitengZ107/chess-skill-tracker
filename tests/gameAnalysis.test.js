@@ -81,3 +81,45 @@ test('reads Lichess game exports and attributes moves to the player’s color', 
   assert.equal(new URL(url).searchParams.get('ongoing'), 'false')
   assert.equal(options.headers.Accept, 'application/x-ndjson')
 })
+
+test('retries a temporarily unavailable Chess.com archive without restarting the import', async t => {
+  const base = 'https://api.chess.com/pub/player/playerone/games'
+  const recentMonth = `${base}/2026/02`
+  const olderMonth = `${base}/2026/01`
+  let olderRequests = 0
+  const fetch = t.mock.method(globalThis, 'fetch', async url => {
+    if (url.endsWith('/archives')) return Response.json({ archives: [olderMonth, recentMonth] })
+    if (url === olderMonth && olderRequests++ === 0) {
+      return new Response('Temporarily unavailable', { status: 503 })
+    }
+    return Response.json({ games: [{
+      url: `https://www.chess.com/game/live/${url === recentMonth ? '2' : '1'}`,
+      pgn: url === recentMonth ? '1. e4 e5' : '1. d4 d5',
+      rated: true,
+      rules: 'chess',
+      time_class: 'rapid',
+      white: { username: 'PlayerOne' },
+    }] })
+  })
+
+  assert.deepEqual(await fetchRecentGames({
+    platformId: 'chesscom', username: 'PlayerOne', mode: 'Rapid', limit: 2,
+  }), [
+    { color: 'w', pgn: '1. e4 e5' },
+    { color: 'w', pgn: '1. d4 d5' },
+  ])
+  assert.deepEqual(fetch.mock.calls.map(call => call.arguments[0]), [
+    `${base}/archives`, recentMonth, olderMonth, olderMonth,
+  ])
+})
+
+test('surfaces archive unavailability when Chess.com asks for a longer wait', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('Temporarily unavailable', {
+    status: 503,
+    headers: { 'Retry-After': '60' },
+  }))
+  await assert.rejects(fetchRecentGames({
+    platformId: 'chesscom', username: 'PlayerOne', mode: 'Rapid', limit: 30,
+  }), /game archive is temporarily unavailable \(503\)/)
+  assert.equal(fetch.mock.calls.length, 1)
+})

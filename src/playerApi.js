@@ -1,3 +1,13 @@
+const temporaryStatuses = new Set([502, 503, 504])
+const archiveRetryDelays = [750, 1500]
+
+function retryDelay(response, fallback) {
+  const header = response.headers.get('Retry-After')
+  if (!header) return fallback
+  const delay = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now()
+  return Number.isFinite(delay) ? Math.max(fallback, delay) : fallback
+}
+
 async function requestPublic(url, platform, { signal, accept, gameHistory = false } = {}) {
   const host = globalThis.location?.hostname
   const remote = new URL(url)
@@ -5,21 +15,30 @@ async function requestPublic(url, platform, { signal, accept, gameHistory = fals
   const endpoint = host === 'localhost' || host === '127.0.0.1'
     ? `/api/${platformPath}${remote.pathname}${remote.search}`
     : url
-  const timeout = AbortSignal.timeout(gameHistory ? 45_000 : 10_000)
-  const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
   let response
+  const delays = gameHistory && platform === 'Chess.com' ? archiveRetryDelays : []
 
-  try {
-    response = await fetch(endpoint, {
-      signal: requestSignal,
-      ...(accept && { headers: { Accept: accept } }),
-    })
-  } catch (error) {
-    if (signal?.aborted) throw error
-    if (timeout.aborted) {
-      throw new Error(`${platform} took too long to respond. Try again.`)
+  for (let attempt = 0; ; attempt++) {
+    const timeout = AbortSignal.timeout(gameHistory ? 45_000 : 10_000)
+    const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
+    try {
+      response = await fetch(endpoint, {
+        signal: requestSignal,
+        ...(accept && { headers: { Accept: accept } }),
+      })
+    } catch (error) {
+      if (signal?.aborted) throw error
+      if (timeout.aborted) {
+        throw new Error(`${platform} took too long to respond. Try again.`)
+      }
+      throw new Error(`Couldn’t reach ${platform}. Try again.`)
     }
-    throw new Error(`Couldn’t reach ${platform}. Try again.`)
+
+    if (!temporaryStatuses.has(response.status) || attempt >= delays.length) break
+    const delay = retryDelay(response, delays[attempt])
+    if (delay > 5000) break
+    await response.body?.cancel().catch(() => {})
+    await new Promise(resolve => setTimeout(resolve, delay))
   }
 
   if (response.status === 404 || response.status === 410) {
@@ -29,6 +48,9 @@ async function requestPublic(url, platform, { signal, accept, gameHistory = fals
   }
   if (response.status === 429) {
     throw new Error(`${platform} received too many requests. Try again later.`)
+  }
+  if (gameHistory && temporaryStatuses.has(response.status)) {
+    throw new Error(`${platform}’s game archive is temporarily unavailable (${response.status}). Try again shortly.`)
   }
   if (!response.ok) {
     throw new Error(`${gameHistory ? 'Game import' : 'Lookup'} failed on ${platform} (${response.status}).`)

@@ -191,6 +191,12 @@
   margin: 16px 0;
 }
 
+.live-profile-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .live-fingerprint { margin-bottom: 26px; }
 .live-retry { margin-top: 12px; }
 

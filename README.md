@@ -26,9 +26,10 @@ Open the Local URL printed by Vite, normally `http://127.0.0.1:5174`. The projec
 - Sample profile links that preserve the player, time control, window, and view.
 - A build roadmap and clear explanation of the prototype's data limits.
 
-Choose a platform, enter a username, and select **Find player**. The live skill
-fingerprint analyzes up to 30 games by default in the selected time control.
-Use the game window control to request up to 100 or 300 games.
+Choose a platform, enter a username, and select **Find player**. Select
+**View profile** to open the player’s bookmarkable Knightly page. It analyzes
+up to 30 games by default in the selected time control. Use the game window
+control to request up to 100 or 300 games.
 
 Tactical Execution measures mate-in-one opportunities. Opening Theory measures
 moves in the first 16 moves of a game using the [Lichess opening catalogue](https://github.com/lichess-org/chess-openings/tree/48a8c0e733facfdc9a3723fe882e51ec28014074)

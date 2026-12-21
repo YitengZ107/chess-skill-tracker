@@ -67,6 +67,12 @@ function initialValue(key, fallback, valid) {
   return value && (!valid || valid.includes(value)) ? value : fallback
 }
 
+function playerFromUrl() {
+  const platformId = initialValue('platform', null, Object.keys(playerPlatforms))
+  const username = initialValue('player', '')
+  return platformId && /^[a-z0-9_-]{1,40}$/i.test(username) ? { platformId, username } : null
+}
+
 function TimeControlTabs({ mode, onSelect }) {
   return (
     <div className="mode-tabs" role="group" aria-label="Time control">
@@ -420,18 +426,15 @@ export default function App() {
   const [query, setQuery] = useState('')
   const [platformId, setPlatformId] = useState('chesscom')
   const [lookup, setLookup] = useState({ status: 'idle' })
-  const [livePlayer, setLivePlayer] = useState(null)
+  const [livePlayer] = useState(playerFromUrl)
   const [mode, setMode] = useState(() => initialValue('mode', 'Rapid', MODES))
   const [sampleSize, setSampleSize] = useState(() =>
     Number(initialValue('period', '30', PERIODS.map(String))),
   )
-  const [view, setView] = useState(() =>
-    initialValue(
-      'view',
-      'overview',
-      navigation.map(item => item.id),
-    ),
-  )
+  const navigationItems = livePlayer
+    ? navigation.filter(({ id }) => id === 'overview' || id === 'roadmap')
+    : navigation
+  const [view, setView] = useState(() => initialValue('view', 'overview', navigationItems.map(item => item.id)))
   const [mobileOpen, setMobileOpen] = useState(false)
   const [toast, setToast] = useState('')
   const [modal, setModal] = useState(null)
@@ -443,14 +446,13 @@ export default function App() {
     () => createProfile(handle, mode, sampleSize),
     [handle, mode, sampleSize],
   )
-  const pageTitle = navigation.find(item => item.id === view).label
-  const navigationItems = livePlayer
-    ? navigation.filter(({ id }) => id === 'overview' || id === 'roadmap')
-    : navigation
+  const pageTitle = navigationItems.find(item => item.id === view).label
+  const liveOverview = view === 'overview' && livePlayer
 
   useEffect(() => {
     const url = new URL(window.location.href)
-    url.searchParams.set('player', handle)
+    url.searchParams.set('player', livePlayer?.username ?? handle)
+    if (livePlayer) url.searchParams.set('platform', livePlayer.platformId)
     url.searchParams.set('mode', mode)
     url.searchParams.set('period', String(sampleSize))
     url.searchParams.set('view', view)
@@ -468,11 +470,6 @@ export default function App() {
     setView(next)
     setMobileOpen(false)
     window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-  function clearLookup() {
-    activeLookup.current?.abort()
-    activeLookup.current = null
-    setLookup({ status: 'idle' })
   }
   async function search(event) {
     event.preventDefault()
@@ -493,17 +490,15 @@ export default function App() {
 
     const controller = new AbortController()
     activeLookup.current = controller
-    setLookup({ status: 'loading' })
+    setLookup({ status: 'loading', username, platformId })
     try {
       const player = await platform.lookup(username, controller.signal)
       if (!controller.signal.aborted) {
-        setLivePlayer(previous => ({
+        setLookup({
+          status: 'success',
           username: player.username,
           platformId,
-          revision: (previous?.revision ?? 0) + 1,
-        }))
-        setLookup({ status: 'idle' })
-        navigate('overview')
+        })
       }
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -538,7 +533,7 @@ export default function App() {
         className={`sidebar ${mobileOpen ? 'is-open' : ''}`}
         aria-label="Main navigation"
       >
-        <a className="brand" href="?player=SakuraChess">
+        <a className="brand" href="/?player=SakuraChess">
           <img src="/favicon.svg" alt="" />
           <span>
             knightly<span className="brand-period">.</span>
@@ -616,11 +611,13 @@ export default function App() {
             <div>
               <span className="eyebrow">YOUR CHESS, IN FOCUS.</span>
               <h1>
-                {pageTitle}
-                <span className="heading-period">.</span>
+                {liveOverview ? livePlayer.username : pageTitle}
+                {!liveOverview && <span className="heading-period">.</span>}
               </h1>
               <p>
-                {view === 'overview'
+                {liveOverview
+                  ? `Public profile on ${playerPlatforms[livePlayer.platformId].label}`
+                  : view === 'overview'
                   ? 'Go beyond your rating. Understand your game.'
                   : view === 'tactics'
                     ? 'The patterns you see. The opportunities you miss.'
@@ -648,7 +645,7 @@ export default function App() {
             )}
           </div>
 
-          {view !== 'roadmap' && (
+          {view !== 'roadmap' && !livePlayer && (
             <>
               <form
                 className="player-search"
@@ -667,7 +664,7 @@ export default function App() {
                   value={query}
                   onChange={e => {
                     setQuery(e.target.value)
-                    clearLookup()
+                    if (lookup.invalid) setLookup({ status: 'idle' })
                   }}
                   placeholder="Enter a player username"
                   maxLength={40}
@@ -683,10 +680,7 @@ export default function App() {
                   <span className="sr-only">Chess platform</span>
                   <select
                     value={platformId}
-                    onChange={e => {
-                      setPlatformId(e.target.value)
-                      clearLookup()
-                    }}
+                    onChange={e => setPlatformId(e.target.value)}
                   >
                     {Object.entries(playerPlatforms).map(([id, option]) => (
                       <option key={id} value={id}>
@@ -712,23 +706,23 @@ export default function App() {
               <div role="status">
                 {lookup.status === 'loading' && (
                   <p className="search-pending">
-                    Looking up {query.trim()} on {platform.label}…
+                    Looking up {lookup.username} on {playerPlatforms[lookup.platformId].label}…
                   </p>
                 )}
-                {livePlayer && (
+                {lookup.status === 'success' && (
                   <div className="search-result">
                     <Check size={18} aria-hidden="true" />
                     <div className="search-result-player">
-                      <strong>{livePlayer.username}</strong>
-                      <span>Public profile on {playerPlatforms[livePlayer.platformId].label}</span>
+                      <strong>{lookup.username}</strong>
+                      <span>Public profile on {playerPlatforms[lookup.platformId].label}</span>
                     </div>
                     <a
-                      href={
-                        playerPlatforms[livePlayer.platformId].profileBase +
-                        encodeURIComponent(livePlayer.username)
-                      }
-                      target="_blank"
-                      rel="noreferrer"
+                      href={`/?${new URLSearchParams({
+                        platform: lookup.platformId,
+                        player: lookup.username,
+                        mode,
+                        period: String(sampleSize),
+                      })}`}
                     >
                       View profile
                     </a>
@@ -737,22 +731,26 @@ export default function App() {
               </div>
             </>
           )}
-          {view === 'overview' && livePlayer && (
+          {liveOverview && (
             <>
               <div className="live-profile-controls">
                 <TimeControlTabs mode={mode} onSelect={setMode} />
-                <button
-                  className="button button-outline"
-                  onClick={() => {
-                    clearLookup()
-                    setLivePlayer(null)
-                  }}
-                >
-                  Sample profile
-                </button>
+                <div className="live-profile-links">
+                  <a className="button button-outline" href="/#player-search">
+                    Find another player
+                  </a>
+                  <a
+                    className="button button-outline"
+                    href={playerPlatforms[livePlayer.platformId].profileBase + encodeURIComponent(livePlayer.username)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    View on {playerPlatforms[livePlayer.platformId].label}
+                  </a>
+                </div>
               </div>
               <LiveFingerprint
-                key={`${livePlayer.revision}-${mode}-${sampleSize}`}
+                key={`${mode}-${sampleSize}`}
                 platformId={livePlayer.platformId}
                 username={livePlayer.username}
                 mode={mode}
