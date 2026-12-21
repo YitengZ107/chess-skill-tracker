@@ -2,7 +2,8 @@
 
 A React interface for a competitive chess profile: tactical strengths and weaknesses, rating trends, recent games, and the positions behind a player's decisions.
 
-This first release establishes the interface using **clearly labeled sample data**. It does not fetch real accounts, analyze games, or generate calibrated Elo predictions.
+Player search looks up public Chess.com and Lichess profiles. Dashboard ratings,
+tactics, and match history use clearly labeled sample data.
 
 ## Run in VS Code
 
@@ -18,15 +19,15 @@ Open the Local URL printed by Vite, normally `http://127.0.0.1:5174`. The projec
 ## Included
 
 - Responsive desktop and mobile layout with keyboard-accessible navigation.
-- Username validation and repeatable sample player profiles.
+- Public player lookup on Chess.com and Lichess.
 - Rapid, Blitz, and Bullet views; 30/100/300-game sample windows.
 - Rating trend, skill fingerprint, score cards, and tactical breakdown dialogs.
 - Win/draw/loss match filters and sample game review dialogs.
-- A composed knight-fork puzzle: select the knight on e4, then d6; reveal and reset also work.
-- Profile links that preserve the player, time control, window, and current view.
+- Sample profile links that preserve the player, time control, window, and view.
 - A build roadmap and clear explanation of the prototype's data limits.
 
-Search creates a sample profile for the entered handle. It makes no account lookup. Sample match history and the composed puzzle are distinct; review dialogs explicitly identify that distinction.
+Choose a platform, enter a username, and select **Find player**. A successful
+lookup shows the platform's username and a link to the public profile.
 
 ## Check and build
 
@@ -41,9 +42,10 @@ The tests check aggregate arithmetic across all modes/windows, stable profile ge
 ## Project structure
 
 ```text
-src/App.jsx       Dashboard, navigation, dialogs, and sample puzzle
+src/App.jsx       Dashboard, navigation, dialogs, and player search
 src/Charts.jsx    Accessible SVG rating and fingerprint charts
 src/data.js       Deterministic sample data and pure interactions
+src/playerApi.js  Public Chess.com and Lichess profile requests
 src/styles.css    Responsive design system
 tests/            Node.js built-in tests
 PROJECT_SPEC.md   Product requirements and implementation phases
