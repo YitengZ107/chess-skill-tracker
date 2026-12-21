@@ -39,6 +39,7 @@ import {
   validateHandle,
 } from './data.js'
 import { Fingerprint, RatingChart } from './Charts.jsx'
+import { LiveFingerprint } from './LiveFingerprint.jsx'
 import { fetchChessComPlayer, fetchLichessPlayer } from './playerApi.js'
 
 const navigation = [
@@ -64,6 +65,26 @@ const playerPlatforms = {
 function initialValue(key, fallback, valid) {
   const value = new URLSearchParams(window.location.search).get(key)
   return value && (!valid || valid.includes(value)) ? value : fallback
+}
+
+function TimeControlTabs({ mode, onSelect }) {
+  return (
+    <div className="mode-tabs" role="group" aria-label="Time control">
+      {MODES.map(item => {
+        const Icon = { Rapid: Clock3, Blitz: Zap, Bullet: Target }[item]
+        return (
+          <button
+            key={item}
+            className={mode === item ? 'selected' : ''}
+            aria-pressed={mode === item}
+            onClick={() => onSelect(item)}
+          >
+            <Icon size={13} /> {item}
+          </button>
+        )
+      })}
+    </div>
+  )
 }
 
 function Modal({ title, eyebrow, children, onClose }) {
@@ -399,6 +420,7 @@ export default function App() {
   const [query, setQuery] = useState('')
   const [platformId, setPlatformId] = useState('chesscom')
   const [lookup, setLookup] = useState({ status: 'idle' })
+  const [livePlayer, setLivePlayer] = useState(null)
   const [mode, setMode] = useState(() => initialValue('mode', 'Rapid', MODES))
   const [sampleSize, setSampleSize] = useState(() =>
     Number(initialValue('period', '30', PERIODS.map(String))),
@@ -422,6 +444,9 @@ export default function App() {
     [handle, mode, sampleSize],
   )
   const pageTitle = navigation.find(item => item.id === view).label
+  const navigationItems = livePlayer
+    ? navigation.filter(({ id }) => id === 'overview' || id === 'roadmap')
+    : navigation
 
   useEffect(() => {
     const url = new URL(window.location.href)
@@ -430,8 +455,8 @@ export default function App() {
     url.searchParams.set('period', String(sampleSize))
     url.searchParams.set('view', view)
     window.history.replaceState(null, '', url)
-    document.title = `${handle} · ${pageTitle} — Knightly`
-  }, [handle, mode, sampleSize, view, pageTitle])
+    document.title = `${livePlayer?.username ?? handle} · ${pageTitle} — Knightly`
+  }, [handle, livePlayer, mode, sampleSize, view, pageTitle])
   useEffect(() => {
     if (!toast) return
     const timeout = setTimeout(() => setToast(''), 4500)
@@ -471,7 +496,15 @@ export default function App() {
     setLookup({ status: 'loading' })
     try {
       const player = await platform.lookup(username, controller.signal)
-      if (!controller.signal.aborted) setLookup({ status: 'success', player })
+      if (!controller.signal.aborted) {
+        setLivePlayer(previous => ({
+          username: player.username,
+          platformId,
+          revision: (previous?.revision ?? 0) + 1,
+        }))
+        setLookup({ status: 'idle' })
+        navigate('overview')
+      }
     } catch (error) {
       if (!controller.signal.aborted) {
         setLookup({ status: 'error', message: error.message })
@@ -513,7 +546,7 @@ export default function App() {
         </a>
         <span className="sidebar-label">YOUR WORKSPACE</span>
         <nav>
-          {navigation.map(({ id, label, icon: Icon }) => (
+          {navigationItems.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               className={`nav-item ${view === id ? 'active' : ''}`}
@@ -539,8 +572,8 @@ export default function App() {
         <div className="sidebar-bottom">
           <div className="demo-avatar">K</div>
           <div>
-            <strong>Demo workspace</strong>
-            <span>Interface preview · v0.1</span>
+            <strong>{livePlayer ? 'Player workspace' : 'Demo workspace'}</strong>
+            <span>{livePlayer ? 'Public game analysis' : 'Interface preview · v0.1'}</span>
           </div>
           <span className="online-dot" />
         </div>
@@ -566,11 +599,11 @@ export default function App() {
           </div>
           <div className="topbar-right">
             <span className="demo-indicator">
-              <span className="online-dot" /> Interface preview
+              <span className="online-dot" /> {livePlayer ? 'Public game analysis' : 'Interface preview'}
             </span>
             <button
               className="icon-button"
-              aria-label="About the sample scores"
+              aria-label="About the skill scores"
               onClick={() => setModal({ type: 'scoring' })}
             >
               <CircleHelp size={18} />
@@ -599,7 +632,7 @@ export default function App() {
             {view !== 'roadmap' && (
               <label className="select-wrap">
                 <Clock3 size={15} />
-                <span className="sr-only">Sample game window</span>
+                <span className="sr-only">Game window</span>
                 <select
                   value={sampleSize}
                   onChange={e => setSampleSize(Number(e.target.value))}
@@ -682,17 +715,17 @@ export default function App() {
                     Looking up {query.trim()} on {platform.label}…
                   </p>
                 )}
-                {lookup.status === 'success' && (
+                {livePlayer && (
                   <div className="search-result">
                     <Check size={18} aria-hidden="true" />
                     <div className="search-result-player">
-                      <strong>{lookup.player.username}</strong>
-                      <span>Public profile on {platform.label}</span>
+                      <strong>{livePlayer.username}</strong>
+                      <span>Public profile on {playerPlatforms[livePlayer.platformId].label}</span>
                     </div>
                     <a
                       href={
-                        platform.profileBase +
-                        encodeURIComponent(lookup.player.username)
+                        playerPlatforms[livePlayer.platformId].profileBase +
+                        encodeURIComponent(livePlayer.username)
                       }
                       target="_blank"
                       rel="noreferrer"
@@ -702,6 +735,33 @@ export default function App() {
                   </div>
                 )}
               </div>
+            </>
+          )}
+          {view === 'overview' && livePlayer && (
+            <>
+              <div className="live-profile-controls">
+                <TimeControlTabs mode={mode} onSelect={setMode} />
+                <button
+                  className="button button-outline"
+                  onClick={() => {
+                    clearLookup()
+                    setLivePlayer(null)
+                  }}
+                >
+                  Sample profile
+                </button>
+              </div>
+              <LiveFingerprint
+                key={`${livePlayer.revision}-${mode}-${sampleSize}`}
+                platformId={livePlayer.platformId}
+                username={livePlayer.username}
+                mode={mode}
+                limit={sampleSize}
+              />
+            </>
+          )}
+          {view !== 'roadmap' && !livePlayer && (
+            <>
               <div className="sample-disclosure">
                 <FlaskConical size={13} />
                 <span>
@@ -738,35 +798,13 @@ export default function App() {
                   >
                     <Copy size={14} /> Copy sample link
                   </button>
-                  <div
-                    className="mode-tabs"
-                    role="group"
-                    aria-label="Time control"
-                  >
-                    {MODES.map(item => (
-                      <button
-                        key={item}
-                        className={mode === item ? 'selected' : ''}
-                        aria-pressed={mode === item}
-                        onClick={() => setMode(item)}
-                      >
-                        {item === 'Rapid' ? (
-                          <Clock3 size={13} />
-                        ) : item === 'Blitz' ? (
-                          <Zap size={13} />
-                        ) : (
-                          <Target size={13} />
-                        )}{' '}
-                        {item}
-                      </button>
-                    ))}
-                  </div>
+                  <TimeControlTabs mode={mode} onSelect={setMode} />
                 </div>
               </section>
             </>
           )}
 
-          {view === 'overview' && (
+          {view === 'overview' && !livePlayer && (
             <>
               <div className="stats-grid">
                 <StatCard
@@ -870,6 +908,24 @@ export default function App() {
               </div>
 
               <div className="dashboard-grid">
+                <section className="panel fingerprint-panel" aria-labelledby="skill-fingerprint-heading">
+                  <div className="section-heading">
+                    <div>
+                      <h2 id="skill-fingerprint-heading">Skill fingerprint</h2>
+                      <p className="fingerprint-scope">
+                        {profile.sampleSize.toLocaleString()} sample games · {profile.mode}
+                      </p>
+                    </div>
+                    <button
+                      className="icon-button"
+                      onClick={() => setModal({ type: 'scoring' })}
+                      aria-label="About the skill fingerprint"
+                    >
+                      <CircleHelp size={16} />
+                    </button>
+                  </div>
+                  <Fingerprint skills={profile.skills} />
+                </section>
                 <section className="panel rating-panel">
                   <div className="section-heading">
                     <div>
@@ -889,32 +945,6 @@ export default function App() {
                     <span className="muted tiny">in this sample</span>
                   </div>
                   <RatingChart profile={profile} />
-                </section>
-                <section className="panel fingerprint-panel">
-                  <div className="section-heading">
-                    <div>
-                      <span className="eyebrow">YOUR PLAYING DNA</span>
-                      <h2>Skill fingerprint</h2>
-                    </div>
-                    <button
-                      className="icon-button"
-                      onClick={() => setModal({ type: 'scoring' })}
-                      aria-label="About the skill fingerprint"
-                    >
-                      <CircleHelp size={16} />
-                    </button>
-                  </div>
-                  <Fingerprint profile={profile} />
-                  <div className="fingerprint-legend">
-                    <span>
-                      <i />
-                      Your sample profile
-                    </span>
-                    <span>
-                      <i />
-                      Example benchmark
-                    </span>
-                  </div>
                 </section>
               </div>
 
@@ -1052,19 +1082,19 @@ export default function App() {
             <div className="modal-callout">
               <FlaskConical size={20} />
               <p>
-                <strong>Player search uses public profiles.</strong> Dashboard
-                ratings, benchmarks, and match history are sample data.
+                <strong>Player search analyzes public games.</strong> The
+                sample profile uses generated example data.
               </p>
             </div>
             <p>
               Knightly is an independent project with no Chess.com affiliation.
             </p>
-            <h3>What the finished product will measure</h3>
+            <h3>How the live scores work</h3>
             <p>
-              Imported games will be analyzed with Stockfish to identify
-              tactical opportunities, decisions, and evaluation changes. A
-              profile will explain its scores using the actual positions behind
-              them.
+              Tactical Execution counts mate-in-one opportunities. Opening
+              Theory counts moves that match the reference in the first 16
+              moves. Each percentage uses the opportunities available in the
+              analyzed games.
             </p>
             <h3>How we’ll keep it honest</h3>
             <p>

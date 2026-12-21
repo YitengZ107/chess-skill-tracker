@@ -1,10 +1,19 @@
-async function fetchProfile(url, platform, signal) {
-  const timeout = AbortSignal.timeout(10_000)
+async function requestPublic(url, platform, { signal, accept, gameHistory = false } = {}) {
+  const host = globalThis.location?.hostname
+  const remote = new URL(url)
+  const platformPath = platform === 'Chess.com' ? 'chesscom' : 'lichess'
+  const endpoint = host === 'localhost' || host === '127.0.0.1'
+    ? `/api/${platformPath}${remote.pathname}${remote.search}`
+    : url
+  const timeout = AbortSignal.timeout(gameHistory ? 45_000 : 10_000)
   const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
   let response
 
   try {
-    response = await fetch(url, { signal: requestSignal })
+    response = await fetch(endpoint, {
+      signal: requestSignal,
+      ...(accept && { headers: { Accept: accept } }),
+    })
   } catch (error) {
     if (signal?.aborted) throw error
     if (timeout.aborted) {
@@ -14,15 +23,21 @@ async function fetchProfile(url, platform, signal) {
   }
 
   if (response.status === 404 || response.status === 410) {
-    throw new Error(`No public profile found on ${platform} for that username.`)
+    throw new Error(gameHistory
+      ? `Game history is unavailable on ${platform}.`
+      : `No public profile found on ${platform} for that username.`)
   }
   if (response.status === 429) {
     throw new Error(`${platform} received too many requests. Try again later.`)
   }
   if (!response.ok) {
-    throw new Error(`Lookup failed on ${platform} (${response.status}).`)
+    throw new Error(`${gameHistory ? 'Game import' : 'Lookup'} failed on ${platform} (${response.status}).`)
   }
+  return response
+}
 
+async function fetchProfile(url, platform, signal) {
+  const response = await requestPublic(url, platform, { signal })
   const player = await response.json().catch(() => null)
   if (typeof player?.username !== 'string' || !player.username.trim()) {
     throw new Error(`${platform} returned an unreadable profile. Try again.`)
@@ -46,4 +61,74 @@ export function fetchLichessPlayer(username, signal) {
     'Lichess',
     signal,
   )
+}
+
+async function readChessComArchive(url) {
+  const response = await requestPublic(url, 'Chess.com', { gameHistory: true })
+  return response.json().catch(() => {
+    throw new Error('Chess.com returned an unreadable game archive.')
+  })
+}
+
+async function fetchChessComGames(username, speed, limit) {
+  const base = `https://api.chess.com/pub/player/${encodeURIComponent(username)}/games`
+  const { archives } = await readChessComArchive(`${base}/archives`)
+  if (!Array.isArray(archives)) throw new Error('Chess.com returned an unreadable archive list.')
+
+  // Reconstruct URLs from the month, so the request stays on the public API host.
+  const months = [...new Set(archives.map(url => String(url).match(/\/(\d{4}\/\d{2})$/)?.[1]).filter(Boolean))]
+    .sort().reverse()
+  const games = new Map()
+  for (const month of months) {
+    const archive = await readChessComArchive(`${base}/${month}`)
+    if (!Array.isArray(archive.games)) throw new Error('Chess.com returned an unreadable game archive.')
+
+    const recentGames = archive.games.toSorted((first, second) => second.end_time - first.end_time)
+    for (const game of recentGames) {
+      if (!game.rated || game.rules !== 'chess' || game.time_class !== speed || !game.pgn) continue
+      const color = game.white?.username?.toLowerCase() === username ? 'w'
+        : game.black?.username?.toLowerCase() === username ? 'b' : null
+      if (!color || !game.url || games.has(game.url)) continue
+      games.set(game.url, { color, pgn: game.pgn })
+      if (games.size === limit) return [...games.values()]
+    }
+  }
+  return [...games.values()]
+}
+
+async function fetchLichessGames(username, speed, limit) {
+  const params = new URLSearchParams({
+    max: String(limit),
+    perfType: speed,
+    rated: 'true',
+    finished: 'true',
+    ongoing: 'false',
+  })
+  const url = `https://lichess.org/api/games/user/${encodeURIComponent(username)}?${params}`
+  const response = await requestPublic(url, 'Lichess', {
+    accept: 'application/x-ndjson',
+    gameHistory: true,
+  })
+  let games
+  try {
+    const body = await response.text()
+    games = body.split(/\r?\n/).filter(line => line.trim()).map(line => JSON.parse(line))
+  } catch {
+    throw new Error('Lichess returned an unreadable game export.')
+  }
+
+  return games.flatMap(game => {
+    if (!game.rated || game.variant !== 'standard' || game.speed !== speed || !game.moves) return []
+    const color = game.players?.white?.user?.id === username ? 'w'
+      : game.players?.black?.user?.id === username ? 'b' : null
+    return color ? [{ color, pgn: game.moves }] : []
+  }).slice(0, limit)
+}
+
+export function fetchRecentGames({ platformId, username, mode, limit }) {
+  const handle = username.trim().toLowerCase()
+  const speed = mode.toLowerCase()
+  return platformId === 'lichess'
+    ? fetchLichessGames(handle, speed, limit)
+    : fetchChessComGames(handle, speed, limit)
 }

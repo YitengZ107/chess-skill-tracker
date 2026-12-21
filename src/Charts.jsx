@@ -113,88 +113,88 @@ export function RatingChart({ profile }) {
   )
 }
 
-export function Fingerprint({ profile }) {
-  const center = 132,
-    radius = 85
+export function Fingerprint({ skills }) {
+  const centerX = 170
+  const centerY = 145
+  const radius = 93
   const point = (index, value) => {
-    const angle = -Math.PI / 2 + (index * Math.PI * 2) / 5
+    const angle = -Math.PI / 2 + (index * Math.PI * 2) / skills.length
     return [
-      center + (Math.cos(angle) * radius * value) / 100,
-      center + (Math.sin(angle) * radius * value) / 100,
+      centerX + (Math.cos(angle) * radius * value) / 100,
+      centerY + (Math.sin(angle) * radius * value) / 100,
     ]
   }
   const polygon = values =>
     values.map((value, i) => point(i, value).join(',')).join(' ')
-  const skillLabels = profile.skillLabels
-    .map((label, i) => `${label}: ${profile.skills[i]}`)
-    .join(', ')
+  const complete = skills.every(skill => skill.score != null)
+
   return (
-    <svg
-      className="fingerprint"
-      viewBox="0 0 264 251"
-      role="img"
-      aria-label={`Sample skill fingerprint. ${skillLabels}`}
-    >
-      {[25, 50, 75, 100].map(value => (
-        <polygon
-          key={value}
-          points={polygon(Array(5).fill(value))}
-          fill="none"
-          stroke="#343b32"
-          strokeWidth=".8"
-        />
-      ))}
-      {Array.from({ length: 5 }, (_, i) => (
-        <line
-          key={i}
-          x1={center}
-          y1={center}
-          x2={point(i, 100)[0]}
-          y2={point(i, 100)[1]}
-          stroke="#30372f"
-          strokeWidth=".8"
-        />
-      ))}
-      <polygon
-        points={polygon([65, 65, 65, 65, 65])}
-        fill="#a2a6d4"
-        fillOpacity=".06"
-        stroke="#8488a4"
-        strokeWidth="1"
-        strokeDasharray="3 3"
-      />
-      <polygon
-        points={polygon(profile.skills)}
-        fill="#cce997"
-        fillOpacity=".18"
-        stroke="#d2ed8a"
-        strokeWidth="1.8"
-      />
-      {profile.skills.map((value, i) => (
-        <circle
-          key={i}
-          cx={point(i, value)[0]}
-          cy={point(i, value)[1]}
-          r="3"
-          fill="#d2ed8a"
-        />
-      ))}
-      {profile.skillLabels.map((label, i) => {
-        const [x, y] = point(i, 125)
-        return (
-          <text
-            key={label}
-            x={x}
-            y={y + 3}
-            textAnchor="middle"
-            fill="#a8afa3"
-            fontSize="10.5"
-            fontFamily="inherit"
-          >
-            {label}
-          </text>
-        )
-      })}
-    </svg>
+    <div className="fingerprint-content">
+      <svg
+        className="fingerprint"
+        viewBox="0 20 340 250"
+        role="img"
+        aria-label="Skill radar. Marks farther from the center indicate higher scores."
+      >
+        {[25, 50, 75, 100].map(value => (
+          <polygon
+            key={value}
+            points={polygon(skills.map(() => value))}
+            fill="none"
+            stroke="#42513c"
+          />
+        ))}
+        {skills.map((skill, i) => {
+          const [x, y] = point(i, 100)
+          return (
+            <line key={skill.id} x1={centerX} y1={centerY} x2={x} y2={y} stroke="#394735" />
+          )
+        })}
+        {complete && (
+          <polygon
+            points={polygon(skills.map(skill => skill.score))}
+            fill="var(--lime)"
+            fillOpacity=".2"
+            stroke="var(--lime)"
+            strokeWidth="2"
+          />
+        )}
+        {skills.map((skill, i) => {
+          if (skill.score == null) return null
+          const [x, y] = point(i, skill.score)
+          return (
+            <g key={skill.id}>
+              {!complete && <line x1={centerX} y1={centerY} x2={x} y2={y} stroke="var(--lime)" strokeWidth="2" />}
+              <circle cx={x} cy={y} r="3.5" fill="var(--lime)" />
+            </g>
+          )
+        })}
+        {skills.map((skill, i) => {
+          const [x, y] = point(i, 121)
+          return (
+            <text
+              key={skill.id}
+              x={x}
+              y={y}
+              dominantBaseline="middle"
+              textAnchor={i === 0 ? 'middle' : x > centerX ? 'start' : 'end'}
+              fill="#bdcbb2"
+              fontSize="12"
+            >
+              {skill.axisLabel}
+            </text>
+          )
+        })}
+      </svg>
+      <ul className="fingerprint-results" aria-label="How skills are measured">
+        {skills.map(skill => (
+          <li key={skill.id}>
+            <strong>{skill.name}</strong>
+            {skill.score == null && <span>Unmeasured</span>}
+            <p>{skill.description}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }

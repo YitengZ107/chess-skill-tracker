@@ -1,0 +1,77 @@
+import { useEffect, useState } from 'react'
+import { Fingerprint } from './Charts.jsx'
+import { SKILL_AXES } from './data.js'
+
+function formatCount(value) {
+  return value.toLocaleString()
+}
+
+function observedSkills(result) {
+  return SKILL_AXES.map(axis => {
+    const counts = result[axis.id]
+    return {
+      ...axis,
+      score: counts?.opportunities ? Math.round(100 * counts.successful / counts.opportunities) : null,
+    }
+  })
+}
+
+export function LiveFingerprint({ platformId, username, mode, limit }) {
+  const [analysis, setAnalysis] = useState({ status: 'fetching' })
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    const worker = new Worker(new URL('./analysisWorker.js', import.meta.url), { type: 'module' })
+    worker.onmessage = ({ data }) => setAnalysis(data)
+    worker.onerror = () => setAnalysis({
+      status: 'error',
+      message: 'Couldn’t start the game analysis. Try again.',
+    })
+    worker.postMessage({ platformId, username, mode, limit })
+    return () => worker.terminate()
+  }, [platformId, username, mode, limit, attempt])
+
+  const { status } = analysis
+  const complete = status === 'complete' && analysis.analyzed > 0
+
+  return (
+    <section className="panel fingerprint-panel live-fingerprint" aria-labelledby="live-fingerprint-heading">
+      <div className="section-heading">
+        <div>
+          <h2 id="live-fingerprint-heading">Skill fingerprint</h2>
+          <p className="fingerprint-scope">
+            {username} · {mode}
+            {complete && ` · ${formatCount(analysis.analyzed)} games analyzed`}
+            {complete && analysis.skipped > 0 && ` · ${formatCount(analysis.skipped)} unreadable`}
+          </p>
+        </div>
+      </div>
+      <div role="status">
+        {status === 'fetching' && <p className="search-pending">Fetching recent rated games…</p>}
+        {status === 'analyzing' && (
+          <p className="search-pending">
+            {formatCount(analysis.analyzed)} of {formatCount(analysis.imported)} games analyzed
+            {analysis.skipped > 0 && ` · ${formatCount(analysis.skipped)} unreadable`}
+          </p>
+        )}
+        {status === 'empty' && <p className="search-pending">No completed rated {mode.toLowerCase()} games found.</p>}
+        {status === 'complete' && !complete && <p className="search-pending">The imported games could not be read.</p>}
+      </div>
+      {status === 'error' && (
+        <div>
+          <p className="search-error" role="alert">{analysis.message}</p>
+          <button
+            className="button button-outline live-retry"
+            onClick={() => {
+              setAnalysis({ status: 'fetching' })
+              setAttempt(attempt + 1)
+            }}
+          >
+            Retry analysis
+          </button>
+        </div>
+      )}
+      {complete && <Fingerprint skills={observedSkills(analysis)} />}
+    </section>
+  )
+}

@@ -2,8 +2,8 @@
 
 A React interface for a competitive chess profile: tactical strengths and weaknesses, rating trends, recent games, and the positions behind a player's decisions.
 
-Player search looks up public Chess.com and Lichess profiles. Dashboard ratings,
-tactics, and match history use clearly labeled sample data.
+Player search imports completed rated games from Chess.com and Lichess.
+The sample profile is available as a preview of all seven skill axes.
 
 ## Run in VS Code
 
@@ -26,8 +26,15 @@ Open the Local URL printed by Vite, normally `http://127.0.0.1:5174`. The projec
 - Sample profile links that preserve the player, time control, window, and view.
 - A build roadmap and clear explanation of the prototype's data limits.
 
-Choose a platform, enter a username, and select **Find player**. A successful
-lookup shows the platform's username and a link to the public profile.
+Choose a platform, enter a username, and select **Find player**. The live skill
+fingerprint analyzes up to 30 games by default in the selected time control.
+Use the game window control to request up to 100 or 300 games.
+
+Tactical Execution measures mate-in-one opportunities. Opening Theory measures
+moves in the first 16 moves of a game using the [Lichess opening catalogue](https://github.com/lichess-org/chess-openings/tree/48a8c0e733facfdc9a3723fe882e51ec28014074)
+(CC0). Each score is an observed share of qualifying moves. Skills without a
+detector or a qualifying opportunity appear as unmeasured. Chess.com and Lichess
+are independent of Knightly.
 
 ## Check and build
 
@@ -45,7 +52,9 @@ The tests check aggregate arithmetic across all modes/windows, stable profile ge
 src/App.jsx       Dashboard, navigation, dialogs, and player search
 src/Charts.jsx    Accessible SVG rating and fingerprint charts
 src/data.js       Deterministic sample data and pure interactions
-src/playerApi.js  Public Chess.com and Lichess profile requests
+src/playerApi.js  Public Chess.com and Lichess profile and game requests
+src/gameAnalysis.js   Opening and mate-in-one decisions from game moves
+src/analysisWorker.js  Game import and analysis off the browser's main thread
 src/styles.css    Responsive design system
 tests/            Node.js built-in tests
 PROJECT_SPEC.md   Product requirements and implementation phases
@@ -55,7 +64,9 @@ PROJECT_SPEC.md   Product requirements and implementation phases
 
 ## Next implementation phase
 
-Add a Node.js API for Chess.com game imports, PGN storage, and asynchronous Stockfish jobs. Keep long-running engine work out of HTTP request handlers and out of the static frontend. Real tactical events should replace `src/data.js` through an API adapter. Do not present sample scores as real analysis.
+Add persistent game analysis and asynchronous Stockfish jobs for deeper tactics
+and the remaining skills. The live fingerprint currently runs in a browser
+worker, so it works with the static frontend and requires no API token.
 
 See [PROJECT_SPEC.md](PROJECT_SPEC.md) for the recovered product direction and scope.
 

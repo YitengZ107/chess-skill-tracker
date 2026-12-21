@@ -13,6 +13,15 @@ test('sample summaries remain internally consistent across controls', () => {
       assert.equal(tactic.score, Math.round(tactic.found / tactic.opportunities * 100))
       assert.ok(tactic.score >= 0 && tactic.score <= 100)
     }
+    assert.equal(profile.skills.length, 7)
+    assert.equal(new Set(profile.skills.map(skill => skill.id)).size, 7)
+    for (const skill of profile.skills) {
+      assert.ok(skill.successful >= 0 && skill.successful <= skill.opportunities)
+      assert.equal(skill.score, Math.round(skill.successful / skill.opportunities * 100))
+    }
+    const tacticalSkill = profile.skills.find(skill => skill.id === 'tactics')
+    const missed = profile.tactics.reduce((total, tactic) => total + tactic.missed, 0)
+    assert.equal(tacticalSkill.opportunities - tacticalSkill.successful, missed)
   }
 })
 

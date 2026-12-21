@@ -23,6 +23,82 @@ const motifTemplates = [
   { id: 'hanging', name: 'Hanging pieces', symbol: '♟', rate: 68, color: 'peach', description: 'Spotting undefended pieces before the moment passes.' },
 ]
 
+export const SKILL_AXES = [
+  {
+    id: 'tactics',
+    name: 'Tactical Execution',
+    axisLabel: 'Tactics',
+    description: 'Measures how well you spot forcing opportunities. Live analysis checks whether you find mate in one when it’s available.',
+  },
+  {
+    id: 'opening',
+    name: 'Opening Theory',
+    axisLabel: 'Opening',
+    description: 'Checks your moves against established continuations to gauge familiarity with known lines.',
+  },
+  {
+    id: 'defense',
+    name: 'Defensive Resourcefulness',
+    axisLabel: 'Defense',
+    description: 'Measures whether you find moves that meet a concrete threat and keep your position playable.',
+  },
+  {
+    id: 'maneuvering',
+    name: 'Piece Maneuvering',
+    axisLabel: 'Pieces',
+    description: 'Looks at how well you improve your pieces or restrict your opponent’s pieces in quiet positions.',
+  },
+  {
+    id: 'pawnBreaks',
+    name: 'Pawn Break Timing',
+    axisLabel: 'Pawns',
+    description: 'Assesses when to break pawn tension by looking at how a change in structure affects your position.',
+  },
+  {
+    id: 'simplification',
+    name: 'Simplification',
+    axisLabel: 'Trades',
+    description: 'Assesses when trading or keeping pieces preserves an advantage or leads to a better ending.',
+  },
+  {
+    id: 'endgames',
+    name: 'Endgame Technique',
+    axisLabel: 'Endgame',
+    description: 'Measures whether your decisions preserve a win or hold a draw in technical endgames.',
+  },
+]
+
+const sampleSkills = {
+  opening: { baseOpportunities: 72, rate: 86 },
+  defense: { baseOpportunities: 19, rate: 67 },
+  maneuvering: { baseOpportunities: 34, rate: 80 },
+  pawnBreaks: { baseOpportunities: 18, rate: 64 },
+  simplification: { baseOpportunities: 15, rate: 72 },
+  endgames: { baseOpportunities: 12, rate: 78 },
+}
+
+function createSampleSkills(tactics, sampleSize, rateAdjustment) {
+  const tacticalOpportunities = tactics.reduce((total, tactic) => total + tactic.opportunities, 0)
+  const tacticsFound = tactics.reduce((total, tactic) => total + tactic.found, 0)
+  return SKILL_AXES.map(axis => {
+    if (axis.id === 'tactics') {
+      return {
+        ...axis,
+        opportunities: tacticalOpportunities,
+        successful: tacticsFound,
+        score: Math.round(100 * tacticsFound / tacticalOpportunities),
+      }
+    }
+    const { baseOpportunities, rate } = sampleSkills[axis.id]
+    const opportunities = Math.round(baseOpportunities * sampleSize / 30)
+    const successful = Math.round(opportunities * (rate + rateAdjustment) / 100)
+    return {
+      ...axis, opportunities, successful,
+      score: Math.round(100 * successful / opportunities),
+    }
+  })
+}
+
 export function createProfile(handle = SAMPLE_HANDLE, mode = 'Rapid', sampleSize = 30) {
   const error = validateHandle(handle)
   if (error) throw new Error(error)
@@ -36,9 +112,10 @@ export function createProfile(handle = SAMPLE_HANDLE, mode = 'Rapid', sampleSize
   const wins = Math.round(sampleSize * (mode === 'Rapid' ? 0.633 : mode === 'Blitz' ? 0.56 : 0.53))
   const draws = Math.round(sampleSize * 0.133)
   const losses = sampleSize - wins - draws
+  const rateAdjustment = (isDefault ? 0 : (seed % 11) - 5) + (mode === 'Rapid' ? 0 : -3)
   const tactics = motifTemplates.map((template, index) => {
     const opportunities = Math.round((21 + index * 4) * sampleSize / 30)
-    const rate = Math.max(20, Math.min(98, template.rate + (isDefault ? 0 : (seed % 11) - 5) + (mode === 'Rapid' ? 0 : -3)))
+    const rate = Math.max(20, Math.min(98, template.rate + rateAdjustment))
     const found = Math.round(opportunities * rate / 100)
     return { ...template, opportunities, found, missed: opportunities - found, score: Math.round(found / opportunities * 100) }
   })
@@ -50,8 +127,7 @@ export function createProfile(handle = SAMPLE_HANDLE, mode = 'Rapid', sampleSize
     accuracy: mode === 'Rapid' ? 84.6 : mode === 'Blitz' ? 80.2 : 75.8,
     estimatedStrength: rating + 68,
     trend,
-    skills: [tactics[0].score, 71, 64, 79, 82],
-    skillLabels: ['Tactics', 'Calculation', 'Defense', 'Opening', 'Endgame'],
+    skills: createSampleSkills(tactics, sampleSize, rateAdjustment),
   }
 }
 
