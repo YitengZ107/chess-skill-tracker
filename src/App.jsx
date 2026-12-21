@@ -1089,18 +1089,16 @@ export default function App() {
             </p>
             <h3>How the live scores work</h3>
             <p>
-              Tactical Execution counts mate-in-one opportunities. Opening
-              Theory counts moves that match the reference in the first 16
-              moves. Stockfish evaluates the five other skills by comparing
-              your moves with alternatives in qualifying positions. One move
-              can count toward several skills. A trade can answer a threat and
-              preserve a winning endgame at the same time.
+              The game window determines which moves Knightly checks. Each
+              skill averages the grades from qualifying opportunities. A move
+              can count once toward each skill whose criteria it meets.
             </p>
-            <h3>How we’ll keep it honest</h3>
             <p>
-              Each score uses the opportunities that came up in the analyzed
-              games. Engine scores are estimates from a short search and
-              have yet to be calibrated against other players.
+              Opening Theory grades known branches until either player leaves
+              the opening reference. A clearly inferior departure can earn a
+              final grade. Tactical Execution checks for mate in one.
+              Stockfish compares your moves with alternatives for the other
+              skills.
             </p>
             <button
               className="button button-primary"

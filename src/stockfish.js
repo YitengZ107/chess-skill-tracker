@@ -8,7 +8,13 @@ function readLine(line) {
   const expectation = type === 'mate'
     ? Number(value) > 0 ? 1 : 0
     : (Number(wins) + Number(draws) / 2) / 1000
-  return { depth: Number(depth), rank: Number(rank), expectation, moves }
+  return {
+    depth: Number(depth),
+    rank: Number(rank),
+    expectation,
+    centipawns: type === 'cp' ? Number(value) : null,
+    moves,
+  }
 }
 
 export async function createStockfish() {
@@ -52,7 +58,7 @@ export async function createStockfish() {
     throw error
   }
 
-  async function evaluate(fen, { nodes, lines = 1, move } = {}) {
+  async function evaluate(fen, { nodes, lines = 1, move, searchMoves = [] } = {}) {
     const byDepth = new Map()
     const respond = line => {
       const result = readLine(line)
@@ -60,10 +66,11 @@ export async function createStockfish() {
       if (!byDepth.has(result.depth)) byDepth.set(result.depth, new Map())
       byDepth.get(result.depth).set(result.rank, result)
     }
+    const roots = move ? [move] : searchMoves
     await run([
       `setoption name MultiPV value ${lines}`,
       `position fen ${fen}`,
-      `go nodes ${nodes}${move ? ` searchmoves ${move}` : ''}`,
+      `go nodes ${nodes}${roots.length ? ` searchmoves ${roots.join(' ')}` : ''}`,
     ], line => line.startsWith('bestmove '), respond)
     const depths = [...byDepth.values()]
     const complete = depths.findLast(results => results.size === lines) ?? depths.at(-1)

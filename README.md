@@ -31,9 +31,14 @@ Choose a platform, enter a username, and select **Find player**. Select
 up to 30 games by default in the selected time control. Use the game window
 control to request up to 100 or 300 games.
 
-Tactical Execution measures mate-in-one opportunities. Opening Theory measures
-moves in the first 16 moves of a game using the [Lichess opening catalogue](https://github.com/lichess-org/chess-openings/tree/48a8c0e733facfdc9a3723fe882e51ec28014074)
-(CC0). The remaining five skills use Stockfish.js 19 in a browser worker.
+Tactical Execution measures mate-in-one opportunities. Opening Theory uses
+the [Lichess opening catalogue](https://github.com/lichess-org/chess-openings/tree/48a8c0e733facfdc9a3723fe882e51ec28014074)
+(CC0) and grades branches with multiple known continuations starting on move
+four. It stops at the first departure. A sound departure is neutral and a
+confirmed inferior departure by the selected player can earn a final grade.
+The radar averages those grades once it has at least five opening decisions.
+Opening Theory and the other engine-based skills use Stockfish.js 19 in a
+browser worker.
 Positions qualify based on direct pressure, quiet piece moves, pawn breaks,
 even trades, or low endgame material. The engine compares the played move with
 available alternatives. A decision can count once toward each skill it tests,

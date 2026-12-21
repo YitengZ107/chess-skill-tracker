@@ -190,7 +190,7 @@ export function Fingerprint({ skills }) {
         {skills.map(skill => (
           <li key={skill.id}>
             <strong>{skill.name}</strong>
-            {skill.score == null && <span>Unmeasured</span>}
+            {skill.score == null && <span>{skill.status ?? 'Unmeasured'}</span>}
             <p>{skill.description}</p>
           </li>
         ))}

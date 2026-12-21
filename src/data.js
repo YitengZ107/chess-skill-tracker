@@ -34,7 +34,7 @@ export const SKILL_AXES = [
     id: 'opening',
     name: 'Opening Theory',
     axisLabel: 'Opening',
-    description: 'Checks your moves against established continuations to gauge familiarity with known lines.',
+    description: 'Grades meaningful choices in known lines and ends when either player leaves the opening reference.',
   },
   {
     id: 'defense',

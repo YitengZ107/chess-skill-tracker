@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { analyzeGames, createOpeningBook } from '../src/gameAnalysis.js'
+import { Chess } from 'chess.js'
+import { analyzeGames, createOpeningBook, positionKey } from '../src/gameAnalysis.js'
 import { fetchRecentGames } from '../src/playerApi.js'
 
 test('counts played and missed mates only on the selected player’s turns', () => {
@@ -10,7 +11,7 @@ test('counts played and missed mates only on the selected player’s turns', () 
     { color: 'w', pgn: '1. f3 e5 2. g4 Qh4#' },
     { color: 'b', pgn: 'illegal notation' },
   ]
-  const result = analyzeGames(games, new Map())
+  const result = analyzeGames(games)
   assert.equal(result.analyzed, 3)
   assert.equal(result.skipped, 1)
   assert.deepEqual(result.tactics, { successful: 1, opportunities: 2 })
@@ -18,9 +19,9 @@ test('counts played and missed mates only on the selected player’s turns', () 
 
 test('recognizes book continuations reached through a different move order', () => {
   const book = createOpeningBook(['1. Nf3 d5 2. g3 c5 3. Bg2'])
-  const game = { color: 'w', pgn: '1. g3 d5 2. Nf3 c5 3. Bg2' }
-  const result = analyzeGames([game], book)
-  assert.deepEqual(result.opening, { successful: 1, opportunities: 2 })
+  const board = new Chess()
+  board.loadPgn('1. g3 d5 2. Nf3 c5')
+  assert.ok(book.get(positionKey(board.fen())).has('f1g2'))
 })
 
 test('imports the latest rated Chess.com games in the requested time control', async t => {

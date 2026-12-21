@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { Chess } from 'chess.js'
 import { analyzeEngineSkills, isPawnBreak } from '../src/engineSkills.js'
 import { analyzeGames, createOpeningBook } from '../src/gameAnalysis.js'
+import { analyzeOpeningTheory } from '../src/openingTheory.js'
 
 const line = (move, expectation, reply) => ({
   moves: reply ? [move, reply] : [move],
@@ -104,17 +105,23 @@ test('one rook-trade decision can inform defense, simplification, and endgame te
 })
 
 test('a book continuation can also count toward pawn break timing', async () => {
-  const pgn = '1. d4 d5 2. Nf3 Nf6 3. e3 e6 4. Bd3 Bd6 5. c4'
-  const book = createOpeningBook([pgn])
+  const prefix = '1. d4 d5 2. Nf3 Nf6 3. e3 e6 4. Bd3 Bd6'
+  const pgn = `${prefix} 5. c4`
+  const book = createOpeningBook([pgn, `${prefix} 5. Nc3`])
+  const replayed = []
   const positions = []
-  const base = analyzeGames([{ color: 'w', pgn }], book, undefined, ({ color, moves }) => {
-    positions.push({ color, moves: [moves.at(-1)] })
+  analyzeGames([{ color: 'w', pgn }], undefined, game => {
+    replayed.push(game)
+    positions.push({ color: game.color, moves: [game.moves.at(-1)] })
   })
+  const opening = await analyzeOpeningTheory(replayed, book, async () => [
+    line('c2c4', 0.52), line('b1c3', 0.46),
+  ])
   const engine = await analyzeEngineSkills(positions, async () => [
     line('c2c4', 0.52), line('b1c3', 0.46),
   ])
 
-  assert.deepEqual(base.opening, { successful: 5, opportunities: 5 })
+  assert.deepEqual(opening, { points: 100, opportunities: 1 })
   assert.deepEqual(engine.pawnBreaks, { successful: 1, opportunities: 1 })
   assert.deepEqual(engine.maneuvering, { successful: 0, opportunities: 0 })
 })
@@ -123,7 +130,7 @@ test('an immediate mate can also count toward endgame technique', async () => {
   const fen = '7k/8/5KQ1/8/8/8/8/8 w - - 0 12'
   const pgn = `[SetUp "1"]\n[FEN "${fen}"]\n\n12. Qg7#`
   const positions = []
-  const base = analyzeGames([{ color: 'w', pgn }], new Map(), undefined, game => positions.push(game))
+  const base = analyzeGames([{ color: 'w', pgn }], undefined, game => positions.push(game))
   const engine = await analyzeEngineSkills(positions, async () => [
     line('g6g7', 1), line('g6g3', 0.9),
   ])
