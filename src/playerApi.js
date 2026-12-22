@@ -125,6 +125,7 @@ async function fetchLichessGames(username, speed, limit) {
     rated: 'true',
     finished: 'true',
     ongoing: 'false',
+    clocks: 'true',
   })
   const url = `https://lichess.org/api/games/user/${encodeURIComponent(username)}?${params}`
   const response = await requestPublic(url, 'Lichess', {
@@ -143,7 +144,17 @@ async function fetchLichessGames(username, speed, limit) {
     if (!game.rated || game.variant !== 'standard' || game.speed !== speed || !game.moves) return []
     const color = game.players?.white?.user?.id === username ? 'w'
       : game.players?.black?.user?.id === username ? 'b' : null
-    return color ? [{ color, pgn: game.moves }] : []
+    if (!color) return []
+    const record = { color, pgn: game.moves }
+    if (game.clock && Array.isArray(game.clocks)) {
+      // Lichess gives the time control in seconds and each post-move clock in centiseconds.
+      record.clock = {
+        initial: game.clock.initial,
+        increment: game.clock.increment,
+        remaining: game.clocks.map(value => Number.isFinite(value) && value >= 0 ? value / 100 : null),
+      }
+    }
+    return [record]
   }).slice(0, limit)
 }
 

@@ -4,17 +4,19 @@ import { Chess } from 'chess.js'
 import { analyzeGames, createOpeningBook, positionKey } from '../src/gameAnalysis.js'
 import { fetchRecentGames } from '../src/playerApi.js'
 
-test('counts played and missed mates only on the selected player’s turns', () => {
+test('replays valid games and skips unreadable records', () => {
   const games = [
     { color: 'b', pgn: '1. f3 e5 2. g4 Qh4#' },
     { color: 'b', pgn: '1. f3 e5 2. g4 Nc6' },
     { color: 'w', pgn: '1. f3 e5 2. g4 Qh4#' },
     { color: 'b', pgn: 'illegal notation' },
   ]
-  const result = analyzeGames(games)
+  const replayed = []
+  const result = analyzeGames(games, undefined, game => replayed.push(game))
   assert.equal(result.analyzed, 3)
   assert.equal(result.skipped, 1)
-  assert.deepEqual(result.tactics, { successful: 1, opportunities: 2 })
+  assert.deepEqual(replayed.map(game => game.color), ['b', 'b', 'w'])
+  assert.equal(replayed[0].moves.at(-1).san, 'Qh4#')
 })
 
 test('recognizes book continuations reached through a different move order', () => {
@@ -22,6 +24,14 @@ test('recognizes book continuations reached through a different move order', () 
   const board = new Chess()
   board.loadPgn('1. g3 d5 2. Nf3 c5')
   assert.ok(book.get(positionKey(board.fen())).has('f1g2'))
+})
+
+test('PGN timestamps stay attached to the right ply across missing clock comments', () => {
+  const pgn = '[TimeControl "120+2"]\n\n1. e4 {[%clk 0:02:01.3]} e5 2. Nf3 {[%clk 0:01:59]} Nc6 {[%clk 0:01:58.7]}'
+  const games = []
+  analyzeGames([{ color: 'w', pgn }, { color: 'b', pgn: '1. d4 d5' }], undefined, game => games.push(game))
+  assert.deepEqual(games[0].clock, { initial: 120, increment: 2, remaining: [121.3, null, 119, 118.7] })
+  assert.equal(games[1].clock, undefined)
 })
 
 test('imports the latest rated Chess.com games in the requested time control', async t => {
@@ -80,7 +90,21 @@ test('reads Lichess game exports and attributes moves to the player’s color', 
   const [url, options] = fetch.mock.calls[0].arguments
   assert.equal(new URL(url).searchParams.get('perfType'), 'blitz')
   assert.equal(new URL(url).searchParams.get('ongoing'), 'false')
+  assert.equal(new URL(url).searchParams.get('clocks'), 'true')
   assert.equal(options.headers.Accept, 'application/x-ndjson')
+})
+
+test('Lichess per-ply centiseconds are replayed as seconds without filling missing clocks', async t => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({
+    rated: true, variant: 'standard', speed: 'blitz',
+    players: { black: { user: { id: 'playerone' } } },
+    moves: 'd4 d5 c4 e6', clock: { initial: 180, increment: 2 },
+    clocks: [18003, 18003, null, 17781],
+  }))
+  const games = await fetchRecentGames({ platformId: 'lichess', username: 'PlayerOne', mode: 'Blitz', limit: 1 })
+  const replayed = []
+  analyzeGames(games, undefined, game => replayed.push(game))
+  assert.deepEqual(replayed[0].clock, { initial: 180, increment: 2, remaining: [180.03, 180.03, null, 177.81] })
 })
 
 test('retries a temporarily unavailable Chess.com archive without restarting the import', async t => {

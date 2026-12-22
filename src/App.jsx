@@ -38,7 +38,7 @@ import {
   SAMPLE_HANDLE,
   validateHandle,
 } from './data.js'
-import { Fingerprint, RatingChart } from './Charts.jsx'
+import { Fingerprint, Playstyle, RatingChart } from './Charts.jsx'
 import { LiveFingerprint } from './LiveFingerprint.jsx'
 import { fetchChessComPlayer, fetchLichessPlayer } from './playerApi.js'
 
@@ -751,6 +751,7 @@ export default function App() {
               </div>
               <LiveFingerprint
                 key={`${mode}-${sampleSize}`}
+                onScoring={() => setModal({ type: 'scoring' })}
                 platformId={livePlayer.platformId}
                 username={livePlayer.username}
                 mode={mode}
@@ -924,6 +925,7 @@ export default function App() {
                   </div>
                   <Fingerprint skills={profile.skills} />
                 </section>
+                <Playstyle style={profile.style} sample />
                 <section className="panel rating-panel">
                   <div className="section-heading">
                     <div>
@@ -1089,16 +1091,31 @@ export default function App() {
             </p>
             <h3>How the live scores work</h3>
             <p>
-              The game window determines which moves Knightly checks. Each
-              skill averages the grades from qualifying opportunities. A move
-              can count once toward each skill whose criteria it meets.
+              Stockfish runs in your browser. Knightly checks what the position
+              called for before your move, then compares your choice with the
+              strongest line it found. One move can count once toward each
+              skill it tests.
             </p>
             <p>
-              Opening Theory grades known branches until either player leaves
-              the opening reference. A clearly inferior departure can earn a
-              final grade. Tactical Execution checks for mate in one.
-              Stockfish compares your moves with alternatives for the other
-              skills.
+              The best moves and close equivalents earn 100 points. A weaker
+              move that still wins or keeps most of your chances earns 60.
+              A major concession earns 20, and a clear miss earns 0.
+              Each spoke needs at least five decisions across three games.
+              No single game can supply more than half the weight. Tactics
+              also requires two multi-move combinations.
+            </p>
+            <p>
+              A multi-move combination can count more than taking a hanging
+              piece. Knightly estimates difficulty from the alternatives, the
+              cost of missing the best move and how the line unfolds. The
+              grades describe these games and have no rating or percentile
+              equivalent.
+            </p>
+            <p>
+              Calculation estimates performance in sharp sequences. Your
+              moves can show how you handled the replies you faced, but
+              they cannot tell us how far you thought ahead. Playstyle tracks
+              choices separately and never changes your grades.
             </p>
             <button
               className="button button-primary"

@@ -1,3 +1,6 @@
+import { SKILL_AXES } from './skills.js'
+export { observedSkill, SKILL_AXES } from './skills.js'
+
 export const SAMPLE_HANDLE = 'SakuraChess'
 export const MODES = ['Rapid', 'Blitz', 'Bullet']
 export const PERIODS = [30, 100, 300]
@@ -23,59 +26,17 @@ const motifTemplates = [
   { id: 'hanging', name: 'Hanging pieces', symbol: '♟', rate: 68, color: 'peach', description: 'Spotting undefended pieces before the moment passes.' },
 ]
 
-export const SKILL_AXES = [
-  {
-    id: 'tactics',
-    name: 'Tactical Execution',
-    axisLabel: 'Tactics',
-    description: 'Measures how well you spot forcing opportunities. Live analysis checks whether you find mate in one when it’s available.',
-  },
-  {
-    id: 'opening',
-    name: 'Opening Theory',
-    axisLabel: 'Opening',
-    description: 'Grades meaningful choices in known lines and ends when either player leaves the opening reference.',
-  },
-  {
-    id: 'defense',
-    name: 'Defensive Resourcefulness',
-    axisLabel: 'Defense',
-    description: 'Checks whether you keep the position playable when your king or a piece is under a direct threat.',
-  },
-  {
-    id: 'maneuvering',
-    name: 'Piece Maneuvering',
-    axisLabel: 'Pieces',
-    description: 'Compares your move with the engine’s strongest continuations when improving or repositioning a piece is the best plan.',
-  },
-  {
-    id: 'pawnBreaks',
-    name: 'Pawn Break Timing',
-    axisLabel: 'Pawns',
-    description: 'Compares starting a pawn exchange with holding the tension, then checks how well your choice preserves the position.',
-  },
-  {
-    id: 'simplification',
-    name: 'Simplification',
-    axisLabel: 'Trades',
-    description: 'Checks the quality of your choice when an even piece trade and keeping pieces on the board are both options.',
-  },
-  {
-    id: 'endgames',
-    name: 'Endgame Technique',
-    axisLabel: 'Endgame',
-    description: 'Checks whether your moves preserve an engine-estimated win or draw in positions with little material.',
-  },
-]
-
 const sampleSkills = {
-  opening: { baseOpportunities: 72, rate: 86 },
-  defense: { baseOpportunities: 19, rate: 67 },
-  maneuvering: { baseOpportunities: 34, rate: 80 },
-  pawnBreaks: { baseOpportunities: 18, rate: 64 },
-  simplification: { baseOpportunities: 15, rate: 72 },
+  calculation: { baseOpportunities: 46, rate: 68 },
+  positional: { baseOpportunities: 34, rate: 80 },
+  defense: { baseOpportunities: 19, rate: 58 },
+  attack: { baseOpportunities: 27, rate: 90 },
+  pawns: { baseOpportunities: 18, rate: 64 },
+  conversion: { baseOpportunities: 15, rate: 72 },
   endgames: { baseOpportunities: 12, rate: 78 },
 }
+
+const sampleStyle = { pressure: 70, forcing: 74, center: 58, trades: 32, material: 57, pace: 42, initiative: 72 }
 
 function createSampleSkills(tactics, sampleSize, rateAdjustment) {
   const tacticalOpportunities = tactics.reduce((total, tactic) => total + tactic.opportunities, 0)
@@ -128,6 +89,8 @@ export function createProfile(handle = SAMPLE_HANDLE, mode = 'Rapid', sampleSize
     estimatedStrength: rating + 68,
     trend,
     skills: createSampleSkills(tactics, sampleSize, rateAdjustment),
+    style: Object.fromEntries(Object.entries(sampleStyle).map(([id, value]) =>
+      [id, { value: value + rateAdjustment }])),
   }
 }
 

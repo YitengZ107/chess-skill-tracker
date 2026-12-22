@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { STYLE_AXES } from './styleAxes.js'
 
 export function RatingChart({ profile }) {
   const gradientId = useId().replaceAll(':', '')
@@ -114,9 +115,9 @@ export function RatingChart({ profile }) {
 }
 
 export function Fingerprint({ skills }) {
-  const centerX = 170
+  const centerX = 195
   const centerY = 145
-  const radius = 93
+  const radius = 103
   const point = (index, value) => {
     const angle = -Math.PI / 2 + (index * Math.PI * 2) / skills.length
     return [
@@ -132,9 +133,10 @@ export function Fingerprint({ skills }) {
     <div className="fingerprint-content">
       <svg
         className="fingerprint"
-        viewBox="0 20 340 250"
+        viewBox="0 0 390 290"
         role="img"
-        aria-label="Skill radar. Marks farther from the center indicate higher scores."
+        aria-label={`Skill radar. ${skills.map(skill =>
+          `${skill.name} ${skill.score ?? skill.status ?? 'unmeasured'}`).join(', ')}`}
       >
         {[25, 50, 75, 100].map(value => (
           <polygon
@@ -147,7 +149,8 @@ export function Fingerprint({ skills }) {
         {skills.map((skill, i) => {
           const [x, y] = point(i, 100)
           return (
-            <line key={skill.id} x1={centerX} y1={centerY} x2={x} y2={y} stroke="#394735" />
+            <line key={skill.id} x1={centerX} y1={centerY} x2={x} y2={y} stroke="#394735"
+              strokeDasharray={skill.score == null ? '3 4' : undefined} />
           )
         })}
         {complete && (
@@ -159,26 +162,35 @@ export function Fingerprint({ skills }) {
             strokeWidth="2"
           />
         )}
-        {skills.map((skill, i) => {
-          if (skill.score == null) return null
-          const [x, y] = point(i, skill.score)
+        {!complete && skills.map((skill, i) => {
+          const next = (i + 1) % skills.length
+          if (skill.score == null || skills[next].score == null) return null
+          const a = point(i, skill.score).join(',')
+          const b = point(next, skills[next].score).join(',')
           return (
             <g key={skill.id}>
-              {!complete && <line x1={centerX} y1={centerY} x2={x} y2={y} stroke="var(--lime)" strokeWidth="2" />}
-              <circle cx={x} cy={y} r="3.5" fill="var(--lime)" />
+              <polygon points={`${centerX},${centerY} ${a} ${b}`} fill="var(--lime)" fillOpacity=".2" />
+              <polyline points={`${a} ${b}`} stroke="var(--lime)" strokeWidth="2" />
             </g>
           )
         })}
         {skills.map((skill, i) => {
-          const [x, y] = point(i, 121)
+          if (skill.score == null) return null
+          const [x, y] = point(i, skill.score)
+          return (
+            <circle key={skill.id} cx={x} cy={y} r="3.5" fill="var(--lime)" />
+          )
+        })}
+        {skills.map((skill, i) => {
+          const [x, y] = point(i, 116)
           return (
             <text
               key={skill.id}
               x={x}
               y={y}
               dominantBaseline="middle"
-              textAnchor={i === 0 ? 'middle' : x > centerX ? 'start' : 'end'}
-              fill="#bdcbb2"
+              textAnchor={Math.abs(x - centerX) < 1 ? 'middle' : x > centerX ? 'start' : 'end'}
+              fill={skill.score == null ? '#909c87' : '#ccd8c0'}
               fontSize="12"
             >
               {skill.axisLabel}
@@ -196,5 +208,39 @@ export function Fingerprint({ skills }) {
         ))}
       </ul>
     </div>
+  )
+}
+
+export function Playstyle({ style, sample = false }) {
+  const [explain, setExplain] = useState(false)
+  const headingId = useId()
+  return (
+    <section className="panel playstyle-panel" aria-labelledby={headingId}>
+      <div className="section-heading">
+        <div>
+          <h2 id={headingId}>Playstyle{sample && ' · Sample'}</h2>
+          <p className="fingerprint-scope">Where your choices tend to land when both options are available. Neither end is better.</p>
+        </div>
+        <button type="button" className="text-button" aria-expanded={explain} onClick={() => setExplain(!explain)}>
+          {explain ? 'Hide definitions' : 'Show definitions'}
+        </button>
+      </div>
+      <ul className="style-scales">
+        {STYLE_AXES.map(({ id, left, right, description }) => {
+          const value = style[id]?.value
+          return (
+            <li key={id}>
+              <div className="style-labels"><span>{left}</span><span>{right}</span></div>
+              {value == null ? <span className="style-missing">Limited evidence</span> : (
+                <div className="style-track" role="img" aria-label={`${value}% toward ${right}`}>
+                  <span style={{ left: `${value}%` }} />
+                </div>
+              )}
+              {explain && <p>{description}</p>}
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }

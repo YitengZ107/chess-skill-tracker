@@ -13,6 +13,7 @@ function readLine(line) {
     rank: Number(rank),
     expectation,
     centipawns: type === 'cp' ? Number(value) : null,
+    mate: type === 'mate' ? Number(value) : null,
     moves,
   }
 }

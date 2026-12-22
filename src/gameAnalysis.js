@@ -20,34 +20,41 @@ export function createOpeningBook(lines) {
 
 export function analyzeGames(games, onProgress = () => {}, onAnalyzedGame = () => {}) {
   const gameBoard = new Chess()
-  const position = new Chess()
   const totals = {
     analyzed: 0,
     skipped: 0,
-    tactics: { successful: 0, opportunities: 0 },
   }
 
   for (const game of games) {
     const moves = readMoves(gameBoard, game.pgn)
     if (moves?.some(move => move.color === game.color)) {
-      moves.forEach(move => {
-        if (move.color !== game.color) return
-
-        const playedMate = move.san.endsWith('#')
-        if (!playedMate) position.load(move.before)
-        if (playedMate || position.moves().some(candidate => candidate.endsWith('#'))) {
-          totals.tactics.opportunities += 1
-          if (playedMate) totals.tactics.successful += 1
-        }
-      })
       totals.analyzed += 1
-      onAnalyzedGame({ color: game.color, moves })
+      const clock = game.clock ?? readPgnClock(gameBoard, moves)
+      onAnalyzedGame({ color: game.color, moves, ...(clock && { clock }) })
     } else {
       totals.skipped += 1
     }
     onProgress(totals.analyzed, totals.skipped)
   }
   return totals
+}
+
+function readPgnClock(board, moves) {
+  const control = /^(\d+)(?:\+(\d+))?$/.exec(board.getHeaders().TimeControl)
+  if (!control) return null
+  // Match the comment to the position after its move. A missing clock annotation
+  // must not shift the remaining timestamps onto the other player's moves.
+  const times = new Map()
+  for (const { fen, comment } of board.getComments()) {
+    const stamp = /\[%clk\s+(\d+):([0-5]\d):([0-5]\d(?:\.\d+)?)\]/.exec(comment)
+    if (stamp) times.set(fen, Number(stamp[1]) * 3600 + Number(stamp[2]) * 60 + Number(stamp[3]))
+  }
+  if (!times.size) return null
+  return {
+    initial: Number(control[1]),
+    increment: Number(control[2] ?? 0),
+    remaining: moves.map(move => times.get(move.after) ?? null),
+  }
 }
 
 function readMoves(board, pgn) {

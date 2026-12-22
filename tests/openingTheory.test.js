@@ -21,6 +21,7 @@ test('equivalent book moves score full credit and routine early moves are skippe
   let evaluations = 0
   const result = await analyzeOpeningTheory([game(`${prefix} 5. Nc3`)], book, async (_, options) => {
     evaluations += 1
+    assert.equal(options.nodes, 24_000)
     assert.deepEqual(options.searchMoves, ['c2c4', 'b1c3'])
     return [line('c2c4', 33, 0.52), line('b1c3', 19, 0.50)]
   })
@@ -59,16 +60,15 @@ test('a confirmed inferior departure earns one final grade', async () => {
       : [line('c2c4', 40, 0.53), line('b1c3', 28, 0.52)]
   })
   assert.deepEqual(budgets, [
-    { nodes: 12_000, move: undefined }, { nodes: 12_000, move: 'a2a3' },
     { nodes: 24_000, move: undefined }, { nodes: 24_000, move: 'a2a3' },
   ])
   assert.deepEqual(result, { points: 60, opportunities: 1 })
 })
 
-test('an apparent loss that disappears on verification stays neutral', async () => {
-  const result = await analyzeOpeningTheory([game(`${prefix} 5. a3`)], book, async (_, { nodes }) => [
+test('an incomplete comparison cannot penalize a departure', async () => {
+  const result = await analyzeOpeningTheory([game(`${prefix} 5. a3`)], book, async () => [
     line('c2c4', 35, 0.52),
-    nodes === 12_000 ? line('a2a3', -75, 0.41) : line('a2a3', 18, 0.50),
+    { ...line('a2a3', -75, 0.41), depth: 3 },
   ])
   assert.deepEqual(result, { points: 0, opportunities: 0 })
 })
