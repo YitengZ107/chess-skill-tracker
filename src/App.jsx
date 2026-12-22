@@ -613,7 +613,7 @@ export default function App() {
             <>
               <div className="profile-banner">
                 <div className="profile-identity">
-                  <div className="player-avatar" aria-hidden="true"><span>♞</span></div>
+                  <div className="player-avatar" aria-hidden="true" />
                   <div className="player-name">
                     <div className="profile-title">
                       <h1>{livePlayer?.username ?? handle}</h1>

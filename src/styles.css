@@ -639,8 +639,15 @@ main { padding-block: clamp(1.25rem, 2.5vw, 2rem) 3rem; }
   border: 2px solid var(--ivory);
   border-radius: 12px;
   background: repeating-conic-gradient(color-mix(in srgb, #754129 55%, var(--ivory)) 0 25%, var(--ivory) 0 50%) 0 0 / 25% 25%;
-  color: #352115;
-  font: 3.3rem/1 'Segoe UI Symbol', 'Arial Unicode MS', serif;
+}
+
+.player-avatar::before {
+  content: '';
+  width: 74%;
+  aspect-ratio: 1;
+  background: var(--ink);
+  -webkit-mask: url('/queen.svg') center / contain no-repeat;
+  mask: url('/queen.svg') center / contain no-repeat;
 }
 
 .player-name { min-width: 0; }
@@ -926,7 +933,7 @@ h1 {
   .profile-toolbar { gap: 0.5rem; margin-bottom: 1rem; }
   .profile-tabs { gap: 1.125rem; }
   .profile-identity { gap: 0.75rem; }
-  .player-avatar { width: 3.5rem; font-size: 2.75rem; }
+  .player-avatar { width: 3.5rem; }
   .profile-title { column-gap: 0.625rem; }
   .player-meta { font-size: 0.9375rem; }
   .profile-banner { margin-bottom: 1rem; }
