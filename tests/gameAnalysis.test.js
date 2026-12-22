@@ -130,8 +130,8 @@ test('retries a temporarily unavailable Chess.com archive without restarting the
   assert.deepEqual(await fetchRecentGames({
     platformId: 'chesscom', username: 'PlayerOne', mode: 'Rapid', limit: 2,
   }), [
-    { color: 'w', pgn: '1. e4 e5' },
-    { color: 'w', pgn: '1. d4 d5' },
+    { color: 'w', pgn: '1. e4 e5', metadata: { sourceId: '2', rating: null, outcome: null, playedAt: null } },
+    { color: 'w', pgn: '1. d4 d5', metadata: { sourceId: '1', rating: null, outcome: null, playedAt: null } },
   ])
   assert.deepEqual(fetch.mock.calls.map(call => call.arguments[0]), [
     `${base}/archives`, recentMonth, olderMonth, olderMonth,

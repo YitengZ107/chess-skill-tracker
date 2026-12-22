@@ -1,5 +1,8 @@
 # Chess Skill Assessment — Product and Phase 1
 
+This document records the original prototype. For the current full-stack phases,
+see the [architecture plan](docs/architecture.md) and [Phase 1 implementation](docs/phase-1.md).
+
 ## Recovered direction
 
 The August 27 planning discussion selected a **full roadmap optimized for the fastest prototype**. The product is a Tracker.gg-style competitive chess profile that explains a player's tactical strengths and weaknesses. The profile, rather than another general-purpose game analyzer, is the central experience.

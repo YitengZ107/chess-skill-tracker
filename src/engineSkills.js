@@ -85,13 +85,12 @@ async function assessPosition(board, legal, playedMove, context, evaluate) {
   return { ...result, points, played, level, elementaryMate }
 }
 
-export async function analyzeEngineSkills(games, evaluate, onProgress = () => {}, onDecision) {
+export async function analyzeEngineSkills(games, evaluate, onProgress = () => {}, onDecision, onGame) {
   const samples = []
-  const tacticalEvidence = { multiMove: 0, motifs: {} }
-  const tacticalGames = []
   const board = new Chess()
 
   for (const [index, game] of games.entries()) {
+    const tacticalEvidence = { multiMove: 0, motifs: {} }
     const totals = Object.fromEntries(SKILL_AXES.map(({ id }) =>
       [id, { weightedPoints: 0, weight: 0, opportunities: 0 }]))
     const gameTactics = []
@@ -164,12 +163,25 @@ export async function analyzeEngineSkills(games, evaluate, onProgress = () => {}
         if (calculation) calculationThrough = recordSequence('calculation', calculation)
       }
     }
-    samples.push(totals)
-    tacticalGames.push(gameTactics)
+    const sample = { skills: totals, tactics: gameTactics, ...tacticalEvidence }
+    samples.push(sample)
+    onGame?.(sample, index)
     onProgress(index + 1)
   }
+  return summarizeEngine(samples)
+}
+
+export function summarizeEngine(samples) {
   const result = Object.fromEntries(SKILL_AXES.map(({ id }) =>
-    [id, combineGames(samples.map(sample => sample[id]))]))
-  Object.assign(result.tactics, tacticalEvidence, summarizeTactics(tacticalGames))
+    [id, combineGames(samples.map(sample => sample.skills[id]))]))
+  const motifs = {}
+  let multiMove = 0
+  for (const sample of samples) {
+    multiMove += sample.multiMove
+    for (const [motif, count] of Object.entries(sample.motifs)) {
+      motifs[motif] = (motifs[motif] ?? 0) + count
+    }
+  }
+  Object.assign(result.tactics, { multiMove, motifs }, summarizeTactics(samples.map(game => game.tactics)))
   return result
 }

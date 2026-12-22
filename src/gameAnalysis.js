@@ -30,7 +30,8 @@ export function analyzeGames(games, onProgress = () => {}, onAnalyzedGame = () =
     if (moves?.some(move => move.color === game.color)) {
       totals.analyzed += 1
       const clock = game.clock ?? readPgnClock(gameBoard, moves)
-      onAnalyzedGame({ color: game.color, moves, ...(clock && { clock }) })
+      onAnalyzedGame({ color: game.color, moves, ...(clock && { clock }),
+        ...(game.metadata && { metadata: game.metadata }) })
     } else {
       totals.skipped += 1
     }

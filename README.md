@@ -5,6 +5,27 @@ ChessTracker analyzes a player’s recent games to build a skill radar and a pla
 Player search imports completed rated games from Chess.com and Lichess.
 The labeled sample profile previews the eight skill axes and seven playstyle measures.
 
+## Run with analysis history
+
+With Docker Compose v2 installed, start the development stack from the repository root.
+
+```sh
+docker compose up --build
+```
+
+Open [ChessTracker](http://127.0.0.1:5174), find a real player and let an analysis
+finish. Select **History** to reopen an earlier window. **Back to latest** returns
+to the current chart. A browser key grants access across visits from this site
+in the same browser profile. Clearing site storage loses that access.
+The sample dashboard never uploads results.
+
+PostgreSQL uses a persistent volume. Alembic runs before FastAPI starts.
+The [local API reference](http://127.0.0.1:8000/docs) describes the request and
+response shapes. Run `docker compose down` to stop the stack and retain the history.
+
+See the [architecture and seven-phase roadmap](docs/architecture.md) and
+[Phase 1 guide, tests and measured baselines](docs/phase-1.md).
+
 ## Run in VS Code
 
 Requires Node.js 22.12+ (Node.js 24 is used on this workstation).
@@ -188,6 +209,13 @@ src/stockfish.js      Stockfish UCI worker connection
 src/analysisWorker.js  Game import and analysis off the browser's main thread
 src/analysisSession.js  In-progress analysis by time control
 src/analysisCache.js   Completed results and expiration in browser storage
+src/analysisEvidence.js  Per-game evidence and reconstruction of saved results
+src/analysisHistory.js   Optional history API client
+src/HistoryPicker.jsx    Previous analyses for the selected player, speed and window
+backend/tracker/    FastAPI endpoints, validation and PostgreSQL queries
+backend/migrations/ Alembic database revisions
+backend/tests/      Contract, integration and storage performance tests
+scripts/            Engine benchmark and local HTTP smoke test
 src/styles.css    Responsive design system
 tests/            Node.js built-in tests
 PROJECT_SPEC.md   Product requirements and implementation phases
@@ -197,15 +225,15 @@ PROJECT_SPEC.md   Product requirements and implementation phases
 
 ## Next implementation phase
 
-Add cross-device analysis history, deeper tactical detectors, and calibration against
-comparable players. The live fingerprint runs in browser workers and requires
-no API token. The [Stockfish.js release and corresponding source](https://github.com/nmrugg/stockfish.js/releases/tag/v19.0.2)
+Phase 2 adds durable server jobs with progress and cancellation. Phase 1 keeps
+Stockfish in the browser. An unfinished analysis still stops on navigation away.
+The [Stockfish.js release and corresponding source](https://github.com/nmrugg/stockfish.js/releases/tag/v19.0.2)
 are also recorded with the assets in `public/stockfish`.
 
 See [PROJECT_SPEC.md](PROJECT_SPEC.md) for the recovered product direction and scope.
 
 ## Tooling
 
-React, Vite, JavaScript, CSS, Lucide icons, and Node.js's built-in test runner. No database, API token, or backend service is needed for this interface release. The Walnut & Brass theme uses Garamond for display text and a system sans serif for small controls and descriptions. The app bundles regular and italic EB Garamond through Fontsource for devices without Garamond. See the [font license](public/licenses/eb-garamond.txt).
+React, Vite, JavaScript, CSS, Lucide icons, and Node.js's built-in test runner. The default static build runs independently. Set `VITE_HISTORY_API` at build time to enable FastAPI and PostgreSQL history. The Walnut & Brass theme uses Garamond for display text and a system sans serif for small controls and descriptions. The app bundles regular and italic EB Garamond through Fontsource for devices without Garamond. See the [font license](public/licenses/eb-garamond.txt).
 
 References: [React's Vite setup](https://react.dev/learn/build-a-react-app-from-scratch), [Vite documentation](https://vite.dev/guide/).

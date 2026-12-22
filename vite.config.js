@@ -21,6 +21,11 @@ function publicApiProxy(target, prefix) {
 }
 
 const proxy = {
+  // History uses its own upstream. Never forward its bearer key to a chess provider.
+  '^/api/v1/analyses(?:/|\\?|$)': {
+    target: process.env.HISTORY_PROXY_TARGET || 'http://127.0.0.1:8000',
+    changeOrigin: true,
+  },
   '^/api/chesscom/pub/player/[a-zA-Z0-9_-]+(?:/games/(?:archives|[0-9]{4}/[0-9]{2}))?$':
     publicApiProxy('https://api.chess.com', '/api/chesscom'),
   '^/api/lichess/api/(?:user|games/user)/[a-zA-Z0-9_-]+(?:\\?.*)?$':

@@ -3,7 +3,7 @@ import { STYLE_AXES } from './styleAxes.js'
 
 // Bump the version when the engine, grading rules or stored result shape changes.
 const storageKey = 'knightly:analysis:v1'
-const lifetime = 60 * 60 * 1000
+export const lifetime = 60 * 60 * 1000
 const maxEntries = 24
 
 export function analysisKey({ platformId, username, mode, limit }) {
@@ -45,9 +45,9 @@ export function createAnalysisCache(storage = () => window.localStorage, now = D
     return entries().find(entry => entry.key === key)
   }
 
-  function save(key, result) {
+  function save(key, result, savedAt = now()) {
     if (!validResult(result)) return
-    const entry = { key, savedAt: now(), result }
+    const entry = { key, savedAt, result }
     memory = [entry, ...entries().filter(item => item.key !== key)].slice(0, maxEntries)
     if (!memoryOnly) {
       try {

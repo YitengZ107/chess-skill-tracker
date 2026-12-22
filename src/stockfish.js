@@ -18,8 +18,7 @@ function readLine(line) {
   }
 }
 
-export async function createStockfish() {
-  const worker = new Worker(`${import.meta.env.BASE_URL}${enginePath}`)
+export async function createStockfish(worker = new Worker(`${import.meta.env.BASE_URL}${enginePath}`)) {
   let pending
 
   function finish(error) {

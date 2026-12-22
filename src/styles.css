@@ -852,7 +852,20 @@ h1 {
 .live-fingerprint { min-height: 0; }
 .live-fingerprint .section-heading { align-items: flex-start; flex-wrap: wrap; gap: 10px; }
 .live-fingerprint .section-heading > div:first-child { flex: 1 1 22rem; }
-.analysis-actions { display: flex; align-items: center; gap: 10px; }
+.analysis-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.analysis-history {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 0;
+  border-block: 1px solid var(--line);
+  color: var(--soft);
+  font-size: .8125rem;
+}
+.analysis-history .select-wrap { max-width: 100%; min-width: 0; font-size: inherit; }
+.analysis-history .select-wrap select { appearance: auto; padding: 0; }
+.analysis-history .text-button { font-size: inherit; color: var(--brass); }
 .analysis-actions button:disabled { cursor: wait; opacity: .65; }
 .live-fingerprint progress {
   display: block;

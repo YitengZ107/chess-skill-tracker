@@ -78,7 +78,7 @@ test('denied storage or a full quota keeps a usable in-memory cache', () => {
   }
 })
 
-function setupSession() {
+function setupSession(history) {
   const local = storage()
   const cache = createAnalysisCache(() => local)
   const workers = []
@@ -91,7 +91,7 @@ function setupSession() {
     }
     workers.push(worker)
     return worker
-  }, cache)
+  }, cache, history)
   return { cache, panels, session, workers }
 }
 
@@ -155,4 +155,93 @@ test('effect replays, teardown and late results cannot duplicate or overwrite a 
   assert.ok(workers[0].terminated)
   workers[0].send(complete())
   assert.equal(cache.read(key), undefined)
+})
+
+const settled = () => new Promise(resolve => setImmediate(resolve))
+
+test('fresh server results retain their original expiry and do not trigger a worker or another upload', async () => {
+  const savedAt = Date.now() - 120_000
+  const { session, workers, cache, panels } = setupSession({
+    list: async () => ({ items: [{ id: 9 }] }),
+    load: async () => ({ key, savedAt, result: complete(81) }),
+  })
+  session.load(blitz)
+  await settled()
+  assert.equal(workers.length, 0)
+  assert.equal(cache.read(key).savedAt, savedAt)
+  assert.equal(panels.get(key).saved.result.tactics.score, 81)
+  session.load(blitz, { refresh: true })
+  await settled()
+  assert.deepEqual(workers[0].request, { ...blitz, history: true })
+})
+
+test('expired server chart is a fallback while live analysis runs', async () => {
+  const previous = { key, savedAt: 1, result: complete(27) }
+  const { session, workers, cache, panels } = setupSession({
+    list: async () => ({ items: [{ id: 1 }] }),
+    load: async () => previous,
+  })
+  session.load(blitz)
+  await settled()
+  assert.equal(cache.read(key), undefined)
+  assert.equal(panels.get(key).saved, previous)
+  workers[0].send({ status: 'error', message: 'offline' })
+  assert.equal(panels.get(key).saved, previous)
+})
+
+test('offline history preserves the current result and keeps evidence out of local storage', async () => {
+  const saves = []
+  const { session, workers, cache, panels } = setupSession({
+    list: async () => { throw new Error('offline') },
+    save: async (...args) => { saves.push(args); throw new Error('offline') },
+  })
+  session.load(blitz)
+  await settled()
+  const history = { games: [{ sourceId: 'one' }] }
+  workers[0].send({ status: 'analyzing', history })
+  assert.equal(saves.length, 0)
+  workers[0].send({ ...complete(), history })
+  await settled()
+  assert.deepEqual(saves, [[blitz, 0, history]])
+  assert.deepEqual(cache.read(key).result, complete())
+  assert.equal(panels.get(key).syncFailed, true)
+  session.load(blitz, { refresh: true })
+  await settled()
+  workers[1].send({ ...complete(), engineError: 'failed', history })
+  assert.equal(saves.length, 1)
+})
+
+test('disposing during a server read discards stale responses', async () => {
+  const pending = Promise.withResolvers()
+  const { session, workers, cache } = setupSession({
+    list: async () => ({ items: [{ id: 1 }] }),
+    load: () => pending.promise,
+  })
+  session.load(blitz)
+  await settled()
+  session.dispose()
+  pending.resolve({ key, savedAt: Date.now(), result: complete() })
+  await settled()
+  assert.equal(cache.read(key), undefined)
+  assert.equal(workers.length, 0)
+})
+
+test('an earlier save failure cannot overwrite a newer complete analysis', async () => {
+  const pending = Promise.withResolvers()
+  let uploads = 0
+  const { session, panels, workers } = setupSession({
+    list: async () => ({ items: [] }),
+    save: () => ++uploads === 1 ? pending.promise : Promise.resolve(),
+  })
+  session.load(blitz)
+  await settled()
+  workers[0].send({ ...complete(40), history: {} })
+  assert.equal(panels.get(key).syncing, true)
+  session.load(blitz, { refresh: true })
+  await settled()
+  workers[1].send({ ...complete(75), history: {} })
+  pending.reject(new Error('old failure'))
+  await settled()
+  assert.equal(panels.get(key).saved.result.tactics.score, 75)
+  assert.equal(panels.get(key).syncFailed, false)
 })

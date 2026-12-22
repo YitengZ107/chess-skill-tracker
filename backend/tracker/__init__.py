@@ -1,0 +1,1 @@
+"""ChessTracker analysis history."""

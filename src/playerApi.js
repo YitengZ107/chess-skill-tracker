@@ -92,6 +92,21 @@ async function readChessComArchive(url) {
   })
 }
 
+const drawResults = new Set(['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient'])
+
+function chessComMetadata(game, color) {
+  const side = color === 'w' ? game.white : game.black
+  const opponent = color === 'w' ? game.black : game.white
+  const outcome = side.result === 'win' ? 'win' : opponent?.result === 'win' ? 'loss'
+    : drawResults.has(side.result) ? 'draw' : null
+  return {
+    sourceId: /\/game\/live\/(\d+)/.exec(game.url)?.[1] ?? game.uuid,
+    rating: side.rating ?? null,
+    playedAt: game.end_time ? game.end_time * 1000 : null,
+    outcome,
+  }
+}
+
 async function fetchChessComGames(username, speed, limit) {
   const base = `https://api.chess.com/pub/player/${encodeURIComponent(username)}/games`
   const { archives } = await readChessComArchive(`${base}/archives`)
@@ -110,8 +125,11 @@ async function fetchChessComGames(username, speed, limit) {
       if (!game.rated || game.rules !== 'chess' || game.time_class !== speed || !game.pgn) continue
       const color = game.white?.username?.toLowerCase() === username ? 'w'
         : game.black?.username?.toLowerCase() === username ? 'b' : null
-      if (!color || !game.url || games.has(game.url)) continue
-      games.set(game.url, { color, pgn: game.pgn })
+      if (!color || !game.url) continue
+      const metadata = chessComMetadata(game, color)
+      const key = metadata.sourceId ?? game.url
+      if (games.has(key)) continue
+      games.set(key, { color, pgn: game.pgn, ...(metadata.sourceId && { metadata }) })
       if (games.size === limit) return [...games.values()]
     }
   }
@@ -140,12 +158,24 @@ async function fetchLichessGames(username, speed, limit) {
     throw new Error('Lichess returned an unreadable game export.')
   }
 
+  const seen = new Set()
   return games.flatMap(game => {
     if (!game.rated || game.variant !== 'standard' || game.speed !== speed || !game.moves) return []
     const color = game.players?.white?.user?.id === username ? 'w'
       : game.players?.black?.user?.id === username ? 'b' : null
-    if (!color) return []
+    if (!color || (game.id && seen.has(game.id))) return []
     const record = { color, pgn: game.moves }
+    if (game.id) {
+      seen.add(game.id)
+      const side = color === 'w' ? 'white' : 'black'
+      record.metadata = {
+        sourceId: game.id,
+        rating: game.players[side].rating ?? null,
+        playedAt: game.lastMoveAt ?? null,
+        outcome: game.winner ? (game.winner === side ? 'win' : 'loss')
+          : ['draw', 'stalemate'].includes(game.status) ? 'draw' : null,
+      }
+    }
     if (game.clock && Array.isArray(game.clocks)) {
       // Lichess gives the time control in seconds and each post-move clock in centiseconds.
       record.clock = {

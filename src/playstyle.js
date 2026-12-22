@@ -71,15 +71,16 @@ function classifyOptions(board, legal, previous, replyBoard) {
   return options
 }
 
-export function analyzePlaystyle(games) {
-  const totals = Object.fromEntries(STYLE_AXES.map(({ id }) => [id, { right: 0, opportunities: 0 }]))
-  function record(id, right) {
-    totals[id].opportunities++
-    totals[id].right += Number(right)
-  }
+export function analyzePlaystyle(games, onGame) {
+  const samples = []
   const board = new Chess()
   const replyBoard = new Chess()
-  for (const { color, moves, clock } of games) {
+  for (const [index, { color, moves, clock }] of games.entries()) {
+    const totals = Object.fromEntries(STYLE_AXES.map(({ id }) => [id, { right: 0, opportunities: 0 }]))
+    function record(id, right) {
+      totals[id].opportunities++
+      totals[id].right += Number(right)
+    }
     const seen = new Set()
     for (const [ply, move] of moves.entries()) {
       if (move.color !== color) continue
@@ -99,9 +100,16 @@ export function analyzePlaystyle(games) {
         if (options.some(option => option.labels[id] === !right)) record(id, right)
       }
     }
+    samples.push(totals)
+    onGame?.(totals, index)
   }
+  return summarizePlaystyle(samples)
+}
+
+export function summarizePlaystyle(samples) {
   return Object.fromEntries(STYLE_AXES.map(({ id }) => {
-    const { right, opportunities } = totals[id]
+    const right = samples.reduce((sum, sample) => sum + sample[id].right, 0)
+    const opportunities = samples.reduce((sum, sample) => sum + sample[id].opportunities, 0)
     const value = opportunities >= minimumChoices ? Math.round(100 * right / opportunities) : null
     return [id, { value, opportunities }]
   }))
