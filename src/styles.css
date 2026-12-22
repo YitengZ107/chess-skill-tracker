@@ -152,6 +152,16 @@
   justify-self: center;
 }
 
+.radar-pin {
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.radar-score {
+  filter: drop-shadow(0 2px 4px #070b0780);
+}
+
 .fingerprint-results {
   margin: 0;
   padding: 0;

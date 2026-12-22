@@ -114,9 +114,30 @@ export function RatingChart({ profile }) {
   )
 }
 
+const centerX = 195
+const centerY = 145
+
+function RadarScore({ x, y, score }) {
+  // Aim into the open center on diagonal spokes and out past neighboring pins on the sides.
+  const below = y < centerY
+  const shift = Math.sign(x - centerX) * (Math.abs(y - centerY) < 1 ? 18 : -18)
+  return (
+    <g transform={`translate(${x} ${y})`} pointerEvents="none" aria-hidden="true">
+      <circle r="10" fill="var(--lime)" fillOpacity=".25" stroke="var(--lime)" />
+      <circle r="5.5" fill="#f6ffdc" stroke="#26351d" strokeWidth="1.5" />
+      <g className="radar-score" transform={`translate(0 ${below ? 34 : -34})`}>
+        <path d={below ? 'M-5 -13 L0 -18 L5 -13' : 'M-5 13 L0 18 L5 13'} fill="#e0f0bf" />
+        <rect x={shift - 37} y="-14" width="74" height="28" rx="7" fill="#e0f0bf" />
+        <text x={shift} y="5" textAnchor="middle" fill="#192315" fontSize="15" fontWeight="700">
+          {score}<tspan fill="#495d37" fontSize="12" fontWeight="600"> / 100</tspan>
+        </text>
+      </g>
+    </g>
+  )
+}
+
 export function Fingerprint({ skills }) {
-  const centerX = 195
-  const centerY = 145
+  const [activeId, setActiveId] = useState(null)
   const radius = 103
   const point = (index, value) => {
     const angle = -Math.PI / 2 + (index * Math.PI * 2) / skills.length
@@ -128,13 +149,17 @@ export function Fingerprint({ skills }) {
   const polygon = values =>
     values.map((value, i) => point(i, value).join(',')).join(' ')
   const complete = skills.every(skill => skill.score != null)
+  const activeIndex = skills.findIndex(skill => skill.id === activeId && skill.score != null)
+  const active = skills[activeIndex]
+  const [pinX, pinY] = active ? point(activeIndex, active.score) : []
 
   return (
     <div className="fingerprint-content">
       <svg
         className="fingerprint"
         viewBox="0 0 390 290"
-        role="img"
+        role="group"
+        onKeyDown={event => { if (event.key === 'Escape') setActiveId(null) }}
         aria-label={`Skill radar. ${skills.map(skill =>
           `${skill.name} ${skill.score ?? skill.status ?? 'unmeasured'}`).join(', ')}`}
       >
@@ -175,28 +200,48 @@ export function Fingerprint({ skills }) {
           )
         })}
         {skills.map((skill, i) => {
-          if (skill.score == null) return null
-          const [x, y] = point(i, skill.score)
-          return (
-            <circle key={skill.id} cx={x} cy={y} r="3.5" fill="var(--lime)" />
-          )
-        })}
-        {skills.map((skill, i) => {
           const [x, y] = point(i, 116)
-          return (
+          const label = (
             <text
               key={skill.id}
               x={x}
               y={y}
               dominantBaseline="middle"
               textAnchor={Math.abs(x - centerX) < 1 ? 'middle' : x > centerX ? 'start' : 'end'}
-              fill={skill.score == null ? '#909c87' : '#ccd8c0'}
+              fill={skill.score == null ? '#909c87' : active === skill ? 'var(--lime)' : '#ccd8c0'}
+              fontWeight={active === skill ? '700' : undefined}
               fontSize="12"
             >
               {skill.axisLabel}
             </text>
           )
+          if (skill.score == null) return label
+          const [cx, cy] = point(i, skill.score)
+          const show = () => setActiveId(skill.id)
+          const hide = () => setActiveId(id => id === skill.id ? null : id)
+          return (
+            <g
+              key={skill.id}
+              className="radar-pin"
+              tabIndex={0}
+              role="img"
+              aria-label={`${skill.name}, ${skill.score} out of 100`}
+              onPointerEnter={event => { if (event.pointerType !== 'touch') show() }}
+              onPointerLeave={event => { if (event.pointerType !== 'touch') hide() }}
+              onFocus={show}
+              onBlur={hide}
+              onClick={event => {
+                event.currentTarget.focus({ preventScroll: true })
+                show()
+              }}
+            >
+              <circle cx={cx} cy={cy} r="3.5" fill="var(--lime)"
+                stroke="transparent" strokeWidth="22" vectorEffect="non-scaling-stroke" />
+              {label}
+            </g>
+          )
         })}
+        {active && <RadarScore x={pinX} y={pinY} score={active.score} />}
       </svg>
       <ul className="fingerprint-results" aria-label="How skills are measured">
         {skills.map(skill => (
