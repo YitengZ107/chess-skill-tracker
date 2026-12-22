@@ -206,6 +206,6 @@ See [PROJECT_SPEC.md](PROJECT_SPEC.md) for the recovered product direction and s
 
 ## Tooling
 
-React, Vite, JavaScript, CSS, Lucide icons, and Node.js's built-in test runner. No database, API token, or backend service is needed for this interface release. Google Fonts are optional; system font fallbacks are configured.
+React, Vite, JavaScript, CSS, Lucide icons, and Node.js's built-in test runner. No database, API token, or backend service is needed for this interface release. The Walnut & Brass theme uses Garamond for display text and a system sans serif for small controls and descriptions. The app bundles regular and italic EB Garamond through Fontsource for devices without Garamond. See the [font license](public/licenses/eb-garamond.txt).
 
 References: [React's Vite setup](https://react.dev/learn/build-a-react-app-from-scratch), [Vite documentation](https://vite.dev/guide/).

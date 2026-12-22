@@ -32,8 +32,8 @@ export function RatingChart({ profile }) {
         >
           <defs>
             <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#cce997" stopOpacity=".2" />
-              <stop offset="100%" stopColor="#cce997" stopOpacity="0" />
+              <stop offset="0%" stopColor="var(--brass)" stopOpacity=".2" />
+              <stop offset="100%" stopColor="var(--brass)" stopOpacity="0" />
             </linearGradient>
           </defs>
           {[20, 80, 142].map(y => (
@@ -43,7 +43,7 @@ export function RatingChart({ profile }) {
               y1={y}
               x2={width}
               y2={y}
-              stroke="#2a302a"
+              stroke="var(--line)"
               strokeDasharray="3 5"
             />
           ))}
@@ -54,7 +54,7 @@ export function RatingChart({ profile }) {
           <polyline
             points={line}
             fill="none"
-            stroke="#d2ed8a"
+            stroke="var(--brass)"
             strokeWidth="2.5"
             strokeLinejoin="round"
             strokeLinecap="round"
@@ -76,7 +76,7 @@ export function RatingChart({ profile }) {
                 cx={x}
                 cy={y}
                 r={hovered === i || i === points.length - 1 ? 4 : 0}
-                fill="#d2ed8a"
+                fill="var(--brass)"
               />
               {hovered === i && (
                 <g>
@@ -86,13 +86,13 @@ export function RatingChart({ profile }) {
                     width="60"
                     height="23"
                     rx="5"
-                    fill="#e0f0bf"
+                    fill="var(--brass-light)"
                   />
                   <text
                     x={Math.min(width - 32, Math.max(30, x))}
                     y={Math.max(16, y - 14)}
                     textAnchor="middle"
-                    fill="#1b241a"
+                    fill="var(--ink)"
                     fontSize="12"
                     fontWeight="700"
                   >
@@ -123,13 +123,13 @@ function RadarScore({ x, y, score }) {
   const shift = Math.sign(x - centerX) * (Math.abs(y - centerY) < 1 ? 18 : -18)
   return (
     <g transform={`translate(${x} ${y})`} pointerEvents="none" aria-hidden="true">
-      <circle r="10" fill="var(--lime)" fillOpacity=".25" stroke="var(--lime)" />
-      <circle r="5.5" fill="#f6ffdc" stroke="#26351d" strokeWidth="1.5" />
+      <circle r="10" fill="var(--brass)" fillOpacity=".25" stroke="var(--brass)" />
+      <circle r="5.5" fill="var(--text)" stroke="var(--ink)" strokeWidth="1.5" />
       <g className="radar-score" transform={`translate(0 ${below ? 34 : -34})`}>
-        <path d={below ? 'M-5 -13 L0 -18 L5 -13' : 'M-5 13 L0 18 L5 13'} fill="#e0f0bf" />
-        <rect x={shift - 37} y="-14" width="74" height="28" rx="7" fill="#e0f0bf" />
-        <text x={shift} y="5" textAnchor="middle" fill="#192315" fontSize="15" fontWeight="700">
-          {score}<tspan fill="#495d37" fontSize="12" fontWeight="600"> / 100</tspan>
+        <path d={below ? 'M-5 -13 L0 -18 L5 -13' : 'M-5 13 L0 18 L5 13'} fill="var(--brass-light)" />
+        <rect x={shift - 37} y="-14" width="74" height="28" rx="7" fill="var(--brass-light)" />
+        <text x={shift} y="5" textAnchor="middle" fill="var(--ink)" fontSize="15" fontWeight="700">
+          {score}<tspan fill="#684326" fontSize="12" fontWeight="600"> / 100</tspan>
         </text>
       </g>
     </g>
@@ -168,22 +168,22 @@ export function Fingerprint({ skills }) {
             key={value}
             points={polygon(skills.map(() => value))}
             fill="none"
-            stroke="#42513c"
+            stroke="var(--grid)"
           />
         ))}
         {skills.map((skill, i) => {
           const [x, y] = point(i, 100)
           return (
-            <line key={skill.id} x1={centerX} y1={centerY} x2={x} y2={y} stroke="#394735"
+            <line key={skill.id} x1={centerX} y1={centerY} x2={x} y2={y} stroke="var(--grid)"
               strokeDasharray={skill.score == null ? '3 4' : undefined} />
           )
         })}
         {complete && (
           <polygon
             points={polygon(skills.map(skill => skill.score))}
-            fill="var(--lime)"
+            fill="var(--brass)"
             fillOpacity=".2"
-            stroke="var(--lime)"
+            stroke="var(--brass)"
             strokeWidth="2"
           />
         )}
@@ -194,8 +194,8 @@ export function Fingerprint({ skills }) {
           const b = point(next, skills[next].score).join(',')
           return (
             <g key={skill.id}>
-              <polygon points={`${centerX},${centerY} ${a} ${b}`} fill="var(--lime)" fillOpacity=".2" />
-              <polyline points={`${a} ${b}`} stroke="var(--lime)" strokeWidth="2" />
+              <polygon points={`${centerX},${centerY} ${a} ${b}`} fill="var(--brass)" fillOpacity=".2" />
+              <polyline points={`${a} ${b}`} stroke="var(--brass)" strokeWidth="2" />
             </g>
           )
         })}
@@ -208,9 +208,10 @@ export function Fingerprint({ skills }) {
               y={y}
               dominantBaseline="middle"
               textAnchor={Math.abs(x - centerX) < 1 ? 'middle' : x > centerX ? 'start' : 'end'}
-              fill={skill.score == null ? '#909c87' : active === skill ? 'var(--lime)' : '#ccd8c0'}
-              fontWeight={active === skill ? '700' : undefined}
-              fontSize="12"
+              fill={skill.score == null ? 'var(--muted)' : active === skill ? 'var(--brass)' : 'var(--text)'}
+              className="radar-label"
+              fontWeight={active === skill ? '700' : '500'}
+              fontSize="15"
             >
               {skill.axisLabel}
             </text>
@@ -235,7 +236,7 @@ export function Fingerprint({ skills }) {
                 show()
               }}
             >
-              <circle cx={cx} cy={cy} r="3.5" fill="var(--lime)"
+              <circle cx={cx} cy={cy} r="3.5" fill="var(--brass)"
                 stroke="transparent" strokeWidth="22" vectorEffect="non-scaling-stroke" />
               {label}
             </g>

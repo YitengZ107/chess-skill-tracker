@@ -272,7 +272,7 @@ function Games({ onSelect, full = false, mode = 'Rapid' }) {
                   <span className="opponent-rating">{game.moves} moves</span>
                 </td>
                 <td>
-                  <span className={game.accuracy > 87 ? 'lime-text' : ''}>
+                  <span className={game.accuracy > 87 ? 'accent-text' : ''}>
                     {game.accuracy.toFixed(1)}
                     <span className="muted">%</span>
                   </span>
@@ -280,7 +280,7 @@ function Games({ onSelect, full = false, mode = 'Rapid' }) {
                 <td
                   className={
                     game.result === 'Win'
-                      ? 'lime-text'
+                      ? 'accent-text'
                       : game.result === 'Loss'
                         ? 'peach-text'
                         : 'muted'
@@ -598,7 +598,7 @@ export default function App() {
         <header className="site-header">
           <div className="header-inner">
             <a className="brand" href="/" title="Open sample profile">
-              <img src="/favicon.svg" alt="" width="34" height="34" />
+              <img src="/queen.svg" alt="" width="34" height="34" />
               ChessTracker
             </a>
             <PlayerSearch initialPlatform={livePlayer?.platformId ?? 'chesscom'} mode={mode} sampleSize={sampleSize} />
@@ -737,7 +737,7 @@ export default function App() {
                   icon={Gamepad2}
                   footnote={
                     <span>
-                      <b className="lime-text">{profile.wins}W</b>
+                      <b className="accent-text">{profile.wins}W</b>
                       <span className="stat-divider">/</span>
                       {profile.draws}D<span className="stat-divider">/</span>
                       <b className="peach-text">{profile.losses}L</b>
@@ -995,7 +995,7 @@ export default function App() {
               </div>
               <div>
                 <span>Found</span>
-                <strong className="lime-text">{modal.tactic.found}</strong>
+                <strong className="accent-text">{modal.tactic.found}</strong>
               </div>
               <div>
                 <span>Missed</span>

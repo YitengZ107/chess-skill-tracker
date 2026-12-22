@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="#edbd7b">
+  <title>ChessTracker queen</title>
+  <circle cx="9" cy="24" r="5.5"/>
+  <circle cx="28" cy="14" r="5.5"/>
+  <circle cx="50" cy="8" r="6.25"/>
+  <circle cx="72" cy="14" r="5.5"/>
+  <circle cx="91" cy="24" r="5.5"/>
+  <path d="M8 25Q20 35 28 38Q30 29 27 14Q34 27 41 35Q47 26 50 8Q53 26 59 35Q66 27 73 14Q70 29 72 38Q80 35 92 25L74 50Q50 44 26 50Z"/>
+  <path d="M26 54Q50 48 74 54C80 55 79 62 73 61Q50 56 27 61C21 62 20 55 26 54Z"/>
+  <path d="M35 64Q50 61 65 64C65 74 72 77 79 82Q50 78 21 82C28 77 35 74 35 64Z"/>
+  <path d="M20 86Q50 82 80 86L85 92Q87 96 83 96H17Q13 96 15 92Z"/>
+</svg>
