@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
-  ArrowDownLeft,
   ArrowRight,
   ArrowUpRight,
   Check,
   ChevronDown,
   ChevronLeft,
-  ChevronRight,
   CircleHelp,
   Clock3,
   Copy,
@@ -18,7 +16,6 @@ import {
   LayoutDashboard,
   Lightbulb,
   ListFilter,
-  Menu,
   Search,
   Shield,
   Sparkles,
@@ -26,7 +23,6 @@ import {
   Target,
   TrendingUp,
   Trophy,
-  Waypoints,
   X,
   Zap,
 } from 'lucide-react'
@@ -42,11 +38,10 @@ import { Fingerprint, Playstyle, RatingChart } from './Charts.jsx'
 import { LiveFingerprint } from './LiveFingerprint.jsx'
 import { fetchChessComPlayer, fetchLichessPlayer } from './playerApi.js'
 
-const navigation = [
-  { id: 'overview', label: 'Player overview', icon: LayoutDashboard },
-  { id: 'tactics', label: 'Tactical profile', icon: Crosshair },
-  { id: 'games', label: 'Match history', icon: Swords },
-  { id: 'roadmap', label: 'Build roadmap', icon: Waypoints },
+const profileViews = [
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'tactics', label: 'Tactics', icon: Crosshair },
+  { id: 'games', label: 'Games', icon: Swords },
 ]
 
 const playerPlatforms = {
@@ -143,7 +138,7 @@ function Modal({ title, eyebrow, children, onClose }) {
       >
         <header className="modal-header">
           <div>
-            <span className="eyebrow">{eyebrow}</span>
+            {eyebrow && <span className="eyebrow">{eyebrow}</span>}
             <h2 id={titleId}>{title}</h2>
           </div>
           <button
@@ -220,10 +215,9 @@ function Games({ onSelect, full = false, mode = 'Rapid' }) {
     <section className="panel games-panel" id="recent-games">
       <div className="section-heading">
         <div>
-          <span className="eyebrow">THE LATEST ON THE BOARD</span>
           <h2>
             {full ? 'Match history' : 'Recent games'}
-            <span className="count-tag">6</span>
+            <span className="count-tag">{Math.min(full ? 6 : 4, games.length)}</span>
           </h2>
         </div>
         <label className="select-wrap compact-select">
@@ -310,8 +304,7 @@ function Games({ onSelect, full = false, mode = 'Rapid' }) {
         </table>
       </div>
       <div className="panel-footnote">
-        <FlaskConical size={12} /> Illustrative match history. These games have
-        not been imported from a real account.
+        <FlaskConical size={12} /> Sample games
       </div>
     </section>
   )
@@ -322,36 +315,31 @@ function Roadmap() {
     {
       stage: '01',
       state: 'Built',
-      title: 'The profile experience',
-      description:
-        'Public player lookup with sample tactical profiles and match history.',
+      title: 'Player profiles',
+      description: 'Analyze public games from Chess.com and Lichess.',
       points: [
-        'React + Vite interface',
-        'Chess.com and Lichess player lookup',
-        'Time controls & result filters',
+        'Stockfish skill analysis',
+        'Playstyle and time controls',
+        'Saved results in this browser',
       ],
       current: true,
     },
     {
       stage: '02',
       state: 'Next up',
-      title: 'Real games, real insights',
-      description:
-        'Connect the profile to a Node.js API and turn imported games into ' +
-        'reproducible analysis.',
+      title: 'Game history',
+      description: 'Bring more of the sample profile to player searches.',
       points: [
-        'Chess.com public game import',
-        'PGN storage & background jobs',
-        'Stockfish analysis & motif events',
+        'Rating history',
+        'Game reviews',
+        'Tactical breakdowns',
       ],
     },
     {
       stage: '03',
       state: 'On the horizon',
-      title: 'Your competitive identity',
-      description:
-        'Build comparisons and calibrated insights once enough real evidence ' +
-        'is available.',
+      title: 'Player comparisons',
+      description: 'Compare players at similar ratings.',
       points: [
         'Rating-bracket benchmarks',
         'Estimated strength & archetypes',
@@ -362,15 +350,7 @@ function Roadmap() {
   return (
     <div className="roadmap-content">
       <div className="roadmap-intro">
-        <span className="eyebrow lime-text">SMALL FIRST. SHARP ALWAYS.</span>
-        <h2>
-          A profile today.
-          <br />A deeper game tomorrow.
-        </h2>
-        <p>
-          The original vision, built one useful layer at a time. This release
-          establishes the interface before connecting the analysis pipeline.
-        </p>
+        <h1>Roadmap</h1>
       </div>
       <div className="roadmap-grid">
         {stages.map(stage => (
@@ -406,71 +386,29 @@ function Roadmap() {
       <div className="principle-note">
         <Shield size={21} />
         <div>
-          <strong>Evidence before estimates.</strong>
-          <p>
-            Calculation depth will be an inference, and predicted Elo needs
-            calibration against real player data. Sample scores in this release
-            demonstrate the layout.
-          </p>
+          <strong>Rating estimates are examples in the sample profile.</strong>
         </div>
       </div>
     </div>
   )
 }
 
-export default function App() {
-  const [handle] = useState(() => {
-    const candidate = initialValue('player', SAMPLE_HANDLE)
-    return validateHandle(candidate) ? SAMPLE_HANDLE : candidate
-  })
+function PlayerSearch({ initialPlatform, mode, sampleSize }) {
   const [query, setQuery] = useState('')
-  const [platformId, setPlatformId] = useState('chesscom')
+  const [platformId, setPlatformId] = useState(initialPlatform)
   const [lookup, setLookup] = useState({ status: 'idle' })
-  const [livePlayer] = useState(playerFromUrl)
-  const [mode, setMode] = useState(() => initialValue('mode', 'Rapid', MODES))
-  const [sampleSize, setSampleSize] = useState(() =>
-    Number(initialValue('period', '30', PERIODS.map(String))),
-  )
-  const navigationItems = livePlayer
-    ? navigation.filter(({ id }) => id === 'overview' || id === 'roadmap')
-    : navigation
-  const [view, setView] = useState(() => initialValue('view', 'overview', navigationItems.map(item => item.id)))
-  const [mobileOpen, setMobileOpen] = useState(false)
-  const [toast, setToast] = useState('')
-  const [modal, setModal] = useState(null)
   const searchRef = useRef(null)
   const activeLookup = useRef(null)
-  const closeModal = useCallback(() => setModal(null), [])
   const platform = playerPlatforms[platformId]
-  const profile = useMemo(
-    () => createProfile(handle, mode, sampleSize),
-    [handle, mode, sampleSize],
-  )
-  const pageTitle = navigationItems.find(item => item.id === view).label
-  const liveOverview = view === 'overview' && livePlayer
 
-  useEffect(() => {
-    const url = new URL(window.location.href)
-    url.searchParams.set('player', livePlayer?.username ?? handle)
-    if (livePlayer) url.searchParams.set('platform', livePlayer.platformId)
-    url.searchParams.set('mode', mode)
-    url.searchParams.set('period', String(sampleSize))
-    url.searchParams.set('view', view)
-    window.history.replaceState(null, '', url)
-    document.title = `${livePlayer?.username ?? handle} · ${pageTitle} — Knightly`
-  }, [handle, livePlayer, mode, sampleSize, view, pageTitle])
-  useEffect(() => {
-    if (!toast) return
-    const timeout = setTimeout(() => setToast(''), 4500)
-    return () => clearTimeout(timeout)
-  }, [toast])
   useEffect(() => () => activeLookup.current?.abort(), [])
 
-  function navigate(next) {
-    setView(next)
-    setMobileOpen(false)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+  function resetLookup() {
+    activeLookup.current?.abort()
+    activeLookup.current = null
+    setLookup({ status: 'idle' })
   }
+
   async function search(event) {
     event.preventDefault()
     if (activeLookup.current) return
@@ -479,7 +417,6 @@ export default function App() {
     if (!/^[a-z0-9_-]+$/i.test(username)) {
       setLookup({
         status: 'error',
-        invalid: true,
         message: username
           ? 'Use letters, numbers, underscores, or hyphens.'
           : 'Enter a player username.',
@@ -508,10 +445,145 @@ export default function App() {
       if (activeLookup.current === controller) activeLookup.current = null
     }
   }
+
+  return (
+    <div className="player-lookup">
+      <form
+        className="player-search"
+        role="search"
+        aria-label="Find a chess player"
+        onSubmit={search}
+        noValidate
+      >
+        <Search size={19} aria-hidden="true" />
+        <label className="sr-only" htmlFor="player-search">
+          Player username
+        </label>
+        <input
+          ref={searchRef}
+          id="player-search"
+          value={query}
+          onChange={e => {
+            setQuery(e.target.value)
+            resetLookup()
+          }}
+          placeholder="Username"
+          maxLength={40}
+          autoCapitalize="none"
+          autoComplete="off"
+          spellCheck="false"
+          aria-invalid={lookup.status === 'error' || undefined}
+          aria-describedby={
+            lookup.status === 'error' ? 'search-error' : undefined
+          }
+        />
+        <label className="search-platform">
+          <span className="sr-only">Chess platform</span>
+          <select
+            value={platformId}
+            onChange={e => {
+              setPlatformId(e.target.value)
+              resetLookup()
+            }}
+          >
+            {Object.entries(playerPlatforms).map(([id, option]) => (
+              <option key={id} value={id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={14} aria-hidden="true" />
+        </label>
+        <button
+          type="submit"
+          className="search-button"
+          disabled={lookup.status === 'loading'}
+          aria-label={lookup.status === 'loading' ? 'Searching' : 'Find player'}
+        >
+          {lookup.status === 'loading' ? 'Searching…' : <>Find<span> player</span></>}
+        </button>
+      </form>
+      {lookup.status === 'error' && (
+        <p id="search-error" className="search-error" role="alert">
+          {lookup.message}
+        </p>
+      )}
+      <div role="status">
+        {lookup.status === 'loading' && (
+          <p className="search-pending">
+            Looking up {lookup.username} on {playerPlatforms[lookup.platformId].label}…
+          </p>
+        )}
+        {lookup.status === 'success' && (
+          <div className="search-result">
+            <Check size={18} aria-hidden="true" />
+            <div className="search-result-player">
+              <strong>{lookup.username}</strong>
+              <span>{playerPlatforms[lookup.platformId].label}</span>
+            </div>
+            <a
+              href={`/?${new URLSearchParams({
+                platform: lookup.platformId,
+                player: lookup.username,
+                mode,
+                period: String(sampleSize),
+              })}`}
+            >
+              View profile <ArrowRight size={15} />
+            </a>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export default function App() {
+  const [handle] = useState(() => {
+    const candidate = initialValue('player', SAMPLE_HANDLE)
+    return validateHandle(candidate) ? SAMPLE_HANDLE : candidate
+  })
+  const [livePlayer] = useState(playerFromUrl)
+  const [mode, setMode] = useState(() => initialValue('mode', 'Rapid', MODES))
+  const [sampleSize, setSampleSize] = useState(() =>
+    Number(initialValue('period', '30', PERIODS.map(String))),
+  )
+  const [view, setView] = useState(() => initialValue('view', 'overview',
+    livePlayer ? ['overview', 'roadmap'] : [...profileViews.map(item => item.id), 'roadmap']))
+  const [toast, setToast] = useState('')
+  const [modal, setModal] = useState(null)
+  const closeModal = useCallback(() => setModal(null), [])
+  const profile = useMemo(
+    () => createProfile(handle, mode, sampleSize),
+    [handle, mode, sampleSize],
+  )
+  const pageTitle = view === 'roadmap' ? 'Roadmap' : profileViews.find(item => item.id === view).label
+
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    url.searchParams.set('player', livePlayer?.username ?? handle)
+    if (livePlayer) url.searchParams.set('platform', livePlayer.platformId)
+    url.searchParams.set('mode', mode)
+    url.searchParams.set('period', String(sampleSize))
+    url.searchParams.set('view', view)
+    window.history.replaceState(null, '', url)
+    document.title = `${livePlayer?.username ?? handle} · ${pageTitle} — ChessTracker`
+  }, [handle, livePlayer, mode, sampleSize, view, pageTitle])
+  useEffect(() => {
+    if (!toast) return
+    const timeout = setTimeout(() => setToast(''), 4500)
+    return () => clearTimeout(timeout)
+  }, [toast])
+
+  function navigate(next) {
+    setView(next)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(window.location.href)
-      setToast('Profile preview link copied.')
+      setToast('Sample link copied.')
     } catch {
       setModal({ type: 'share' })
     }
@@ -520,300 +592,113 @@ export default function App() {
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">
-        Skip to dashboard
+        Skip to profile
       </a>
-      {mobileOpen && (
-        <button
-          className="sidebar-overlay"
-          aria-label="Close navigation"
-          onClick={() => setMobileOpen(false)}
-        />
-      )}
-      <aside
-        className={`sidebar ${mobileOpen ? 'is-open' : ''}`}
-        aria-label="Main navigation"
-      >
-        <a className="brand" href="/?player=SakuraChess">
-          <img src="/favicon.svg" alt="" />
-          <span>
-            knightly<span className="brand-period">.</span>
-          </span>
-        </a>
-        <span className="sidebar-label">YOUR WORKSPACE</span>
-        <nav>
-          {navigationItems.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              className={`nav-item ${view === id ? 'active' : ''}`}
-              onClick={() => navigate(id)}
-              aria-current={view === id ? 'page' : undefined}
-            >
-              <Icon size={18} />
-              <span>{label}</span>
-              {view === id && <span className="nav-active-dot" />}
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-promo">
-          <div className="promo-icon">
-            <Sparkles size={21} />
-          </div>
-          <h3>Every move tells a story.</h3>
-          <p>Get to know the player behind the rating.</p>
-          <button onClick={() => setModal({ type: 'scoring' })}>
-            How it works <ArrowUpRight size={14} />
-          </button>
-        </div>
-        <div className="sidebar-bottom">
-          <div className="demo-avatar">K</div>
-          <div>
-            <strong>{livePlayer ? 'Player workspace' : 'Demo workspace'}</strong>
-            <span>{livePlayer ? 'Public game analysis' : 'Interface preview · v0.1'}</span>
-          </div>
-          <span className="online-dot" />
-        </div>
-      </aside>
-
       <div className="main-shell">
-        <header className="topbar">
-          <div className="topbar-left">
-            <button
-              className="icon-button mobile-menu"
-              onClick={() => setMobileOpen(!mobileOpen)}
-              aria-label="Toggle navigation"
-              aria-expanded={mobileOpen}
-            >
-              <Menu size={21} />
-            </button>
-            <span className="breadcrumb">
-              WORKSPACE <span>/</span>{' '}
-              <strong>
-                {view === 'roadmap' ? 'THE ROAD AHEAD' : 'PLAYER INTELLIGENCE'}
-              </strong>
-            </span>
-          </div>
-          <div className="topbar-right">
-            <span className="demo-indicator">
-              <span className="online-dot" /> {livePlayer ? 'Public game analysis' : 'Interface preview'}
-            </span>
-            <button
-              className="icon-button"
-              aria-label="About the skill scores"
-              onClick={() => setModal({ type: 'scoring' })}
-            >
-              <CircleHelp size={18} />
-            </button>
-            <span className="topbar-avatar">K</span>
+        <header className="site-header">
+          <div className="header-inner">
+            <a className="brand" href="/" title="Open sample profile">
+              <img src="/favicon.svg" alt="" width="34" height="34" />
+              ChessTracker
+            </a>
+            <PlayerSearch initialPlatform={livePlayer?.platformId ?? 'chesscom'} mode={mode} sampleSize={sampleSize} />
           </div>
         </header>
         <main id="main-content" tabIndex="-1">
-          <div className="page-heading">
-            <div>
-              <span className="eyebrow">YOUR CHESS, IN FOCUS.</span>
-              <h1>
-                {liveOverview ? livePlayer.username : pageTitle}
-                {!liveOverview && <span className="heading-period">.</span>}
-              </h1>
-              <p>
-                {liveOverview
-                  ? `Public profile on ${playerPlatforms[livePlayer.platformId].label}`
-                  : view === 'overview'
-                  ? 'Go beyond your rating. Understand your game.'
-                  : view === 'tactics'
-                    ? 'The patterns you see. The opportunities you miss.'
-                    : view === 'games'
-                      ? 'Every result has a story. Find the turning points.'
-                      : 'The first move is just the beginning.'}
-              </p>
-            </div>
-            {view !== 'roadmap' && (
-              <label className="select-wrap">
-                <Clock3 size={15} />
-                <span className="sr-only">Game window</span>
-                <select
-                  value={sampleSize}
-                  onChange={e => setSampleSize(Number(e.target.value))}
-                >
-                  {PERIODS.map(period => (
-                    <option key={period} value={period}>
-                      Last {period} games
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={14} />
-              </label>
-            )}
-          </div>
-
-          {view !== 'roadmap' && !livePlayer && (
+          {view === 'roadmap' ? (
+            <button className="text-button" onClick={() => navigate('overview')}>
+              <ChevronLeft size={16} /> Back to profile
+            </button>
+          ) : (
             <>
-              <form
-                className="player-search"
-                role="search"
-                aria-label="Find a chess player"
-                onSubmit={search}
-                noValidate
-              >
-                <Search size={19} aria-hidden="true" />
-                <label className="sr-only" htmlFor="player-search">
-                  Player username
-                </label>
-                <input
-                  ref={searchRef}
-                  id="player-search"
-                  value={query}
-                  onChange={e => {
-                    setQuery(e.target.value)
-                    if (lookup.invalid) setLookup({ status: 'idle' })
-                  }}
-                  placeholder="Enter a player username"
-                  maxLength={40}
-                  autoCapitalize="none"
-                  autoComplete="off"
-                  spellCheck="false"
-                  aria-invalid={lookup.invalid || undefined}
-                  aria-describedby={
-                    lookup.status === 'error' ? 'search-error' : undefined
-                  }
-                />
-                <label className="search-platform">
-                  <span className="sr-only">Chess platform</span>
-                  <select
-                    value={platformId}
-                    onChange={e => setPlatformId(e.target.value)}
-                  >
-                    {Object.entries(playerPlatforms).map(([id, option]) => (
-                      <option key={id} value={id}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown size={14} aria-hidden="true" />
-                </label>
-                <button
-                  type="submit"
-                  className="search-button"
-                  disabled={lookup.status === 'loading'}
-                >
-                  {lookup.status === 'loading' ? 'Searching…' : 'Find player'}
-                </button>
-              </form>
-              {lookup.status === 'error' && (
-                <p id="search-error" className="search-error" role="alert">
-                  {lookup.message}
-                </p>
-              )}
-              <div role="status">
-                {lookup.status === 'loading' && (
-                  <p className="search-pending">
-                    Looking up {lookup.username} on {playerPlatforms[lookup.platformId].label}…
-                  </p>
-                )}
-                {lookup.status === 'success' && (
-                  <div className="search-result">
-                    <Check size={18} aria-hidden="true" />
-                    <div className="search-result-player">
-                      <strong>{lookup.username}</strong>
-                      <span>Public profile on {playerPlatforms[lookup.platformId].label}</span>
-                    </div>
-                    <a
-                      href={`/?${new URLSearchParams({
-                        platform: lookup.platformId,
-                        player: lookup.username,
-                        mode,
-                        period: String(sampleSize),
-                      })}`}
-                    >
-                      View profile
-                    </a>
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-          {liveOverview && (
-            <>
-              <div className="live-profile-controls">
-                <TimeControlTabs mode={mode} onSelect={setMode} />
-                <div className="live-profile-links">
-                  <a className="button button-outline" href="/#player-search">
-                    Find another player
-                  </a>
-                  <a
-                    className="button button-outline"
-                    href={playerPlatforms[livePlayer.platformId].profileBase + encodeURIComponent(livePlayer.username)}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    View on {playerPlatforms[livePlayer.platformId].label}
-                  </a>
-                </div>
-              </div>
-              <LiveFingerprint
-                key={`${livePlayer.platformId}-${livePlayer.username}-${sampleSize}`}
-                onScoring={() => setModal({ type: 'scoring' })}
-                platformId={livePlayer.platformId}
-                username={livePlayer.username}
-                mode={mode}
-                limit={sampleSize}
-              />
-            </>
-          )}
-          {view !== 'roadmap' && !livePlayer && (
-            <>
-              <div className="sample-disclosure">
-                <FlaskConical size={13} />
-                <span>
-                  Dashboard scores and games are based on sample data.
-                </span>
-                <button onClick={() => navigate('roadmap')}>
-                  See the roadmap <ArrowUpRight size={12} />
-                </button>
-              </div>
-
-              <section className="profile-banner">
+              <div className="profile-banner">
                 <div className="profile-identity">
-                  <div className="player-avatar" aria-hidden="true">
-                    <span>♞</span>
-                    <span className="avatar-dot" />
-                  </div>
+                  <div className="player-avatar" aria-hidden="true"><span>♞</span></div>
                   <div className="player-name">
-                    <div className="player-meta">
-                      <span className="platform-dot" />
-                      {' CHESS.COM '}
-                      <span>·</span>
-                      {' SAMPLE PROFILE'}
+                    <div className="profile-title">
+                      <h1>{livePlayer?.username ?? handle}</h1>
+                      {!livePlayer && (
+                        <span className="sample-badge"><FlaskConical size={13} /> Sample profile</span>
+                      )}
                     </div>
-                    <h2>{handle}</h2>
-                    <span className="archetype">
-                      <Zap size={12} /> Aggressive tactician
-                    </span>
+                    <div className="player-meta">
+                      {livePlayer ? (
+                        <a
+                          href={playerPlatforms[livePlayer.platformId].profileBase + encodeURIComponent(livePlayer.username)}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {playerPlatforms[livePlayer.platformId].label} <ExternalLink size={13} />
+                        </a>
+                      ) : (
+                        <>
+                          Chess.com <span aria-hidden="true">·</span> <span>Aggressive tactician</span>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
                 <div className="profile-actions">
-                  <button
-                    className="button button-outline share-button"
-                    onClick={copyLink}
-                  >
-                    <Copy size={14} /> Copy sample link
-                  </button>
                   <TimeControlTabs mode={mode} onSelect={setMode} />
+                  <label className="select-wrap">
+                    <Clock3 size={15} />
+                    <span className="sr-only">Game window</span>
+                    <select
+                      value={sampleSize}
+                      onChange={e => setSampleSize(Number(e.target.value))}
+                    >
+                      {PERIODS.map(period => (
+                        <option key={period} value={period}>
+                          Last {period} games
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown size={14} />
+                  </label>
                 </div>
-              </section>
+              </div>
+              {!livePlayer && (
+                <div className="profile-toolbar">
+                  <nav className="profile-tabs" aria-label="Sample profile">
+                    {profileViews.map(({ id, label, icon: Icon }) => (
+                      <button
+                        key={id}
+                        aria-current={view === id ? 'page' : undefined}
+                        onClick={() => navigate(id)}
+                      >
+                        <Icon size={16} /> {label}
+                      </button>
+                    ))}
+                  </nav>
+                  <button className="share-button" onClick={copyLink} aria-label="Copy sample link" title="Copy sample link">
+                    <Copy size={15} /> <span>Copy link</span>
+                  </button>
+                </div>
+              )}
             </>
+          )}
+
+          {livePlayer && view === 'overview' && (
+            <LiveFingerprint
+              key={`${livePlayer.platformId}-${livePlayer.username}-${sampleSize}`}
+              onScoring={() => setModal({ type: 'scoring' })}
+              platformId={livePlayer.platformId}
+              username={livePlayer.username}
+              mode={mode}
+              limit={sampleSize}
+            />
           )}
 
           {view === 'overview' && !livePlayer && (
             <>
               <div className="stats-grid">
                 <StatCard
-                  label="Knightly score"
+                  label="ChessTracker score"
                   icon={Sparkles}
                   accent
                   footnote={
                     <>
-                      <span className="score-grade">A</span> Tactical profile ·
-                      sample index
+                      <span className="score-grade">A</span> Tactical index
                     </>
                   }
                 >
@@ -833,7 +718,7 @@ export default function App() {
                       <span className="positive-change">
                         <TrendingUp size={13} /> +76
                       </span>
-                      <span>over this sample period</span>
+                      <span>in {sampleSize} games</span>
                     </>
                   }
                 >
@@ -845,7 +730,6 @@ export default function App() {
                     <strong>
                       {profile.estimatedStrength.toLocaleString()}
                     </strong>
-                    <span className="illustrative">illustrative</span>
                   </div>
                 </StatCard>
                 <StatCard
@@ -888,7 +772,7 @@ export default function App() {
                       <span className="positive-change">
                         <ArrowUpRight size={13} /> 4.2%
                       </span>
-                      <span>vs. previous sample</span>
+                      <span>vs. prior {sampleSize}</span>
                     </>
                   }
                 >
@@ -928,10 +812,7 @@ export default function App() {
                 <Playstyle style={profile.style} sample />
                 <section className="panel rating-panel">
                   <div className="section-heading">
-                    <div>
-                      <span className="eyebrow">THE BIG PICTURE</span>
-                      <h2>Small gains. Better chess.</h2>
-                    </div>
+                    <h2>Rating history</h2>
                     <span className="chart-key">
                       <i />
                       {mode} rating
@@ -942,7 +823,6 @@ export default function App() {
                     <span className="positive-change">
                       <TrendingUp size={13} /> 76 pts
                     </span>
-                    <span className="muted tiny">in this sample</span>
                   </div>
                   <RatingChart profile={profile} />
                 </section>
@@ -951,10 +831,7 @@ export default function App() {
               <div className="analysis-grid">
                 <section className="tactics-section">
                   <div className="section-heading">
-                    <div>
-                      <span className="eyebrow">KNOW YOUR PATTERNS</span>
-                      <h2>Your tactical toolkit</h2>
-                    </div>
+                    <h2>Tactics</h2>
                     <button
                       className="text-button"
                       onClick={() => navigate('tactics')}
@@ -971,14 +848,7 @@ export default function App() {
                       <Lightbulb size={19} />
                     </span>
                     <div>
-                      <strong>
-                        A sharp eye for forks. A blind spot for skewers.
-                      </strong>
-                      <p>
-                        Your sample profile spots {profile.tactics[0].score}% of
-                        forks, but misses {100 - profile.tactics[2].score}% of
-                        skewers. That’s a useful place to focus.
-                      </p>
+                      <strong>Found {profile.tactics[0].score}% of forks and {profile.tactics[2].score}% of skewers.</strong>
                     </div>
                   </div>
                 </section>
@@ -993,15 +863,7 @@ export default function App() {
           {view === 'tactics' && (
             <>
               <div className="section-heading extra-space">
-                <div>
-                  <span className="eyebrow">
-                    OPPORTUNITIES, NOT JUST MISTAKES
-                  </span>
-                  <h2>The anatomy of your tactics</h2>
-                  <p className="section-description">
-                    Found versus missed opportunities in the sample game window.
-                  </p>
-                </div>
+                <h2>Tactical breakdown</h2>
                 <span className="soft-tag">{sampleSize} sample games</span>
               </div>
               <TacticCards
@@ -1011,12 +873,7 @@ export default function App() {
               />
               <div className="tactics-feature-grid">
                 <section className="panel calculation-panel">
-                  <span className="eyebrow">A DEEPER LOOK</span>
-                  <h2>How far ahead do you see?</h2>
-                  <p>
-                    Estimated calculation depth will measure decisions in
-                    forcing lines. It cannot tell us what a player was thinking.
-                  </p>
+                  <h2>Calculation depth</h2>
                   {[
                     ['1-ply opportunities', 96],
                     ['2-ply opportunities', 88],
@@ -1032,7 +889,7 @@ export default function App() {
                     </div>
                   ))}
                   <span className="muted tiny">
-                    Illustrative breakdown · analysis pipeline not yet connected
+                    Sample calculation scores
                   </span>
                 </section>
               </div>
@@ -1046,17 +903,6 @@ export default function App() {
             />
           )}
           {view === 'roadmap' && <Roadmap />}
-          <footer className="page-footer">
-            <span>
-              <img src="/favicon.svg" alt="" /> knightly
-              <span className="lime-text">.</span>{' '}
-              <span>Your next move forward.</span>
-            </span>
-            <button onClick={() => setModal({ type: 'scoring' })}>
-              Built on curiosity. Grounded in evidence.{' '}
-              <ArrowUpRight size={13} />
-            </button>
-          </footer>
         </main>
       </div>
 
@@ -1074,8 +920,7 @@ export default function App() {
       )}
       {modal?.type === 'scoring' && (
         <Modal
-          title="The story behind the scores."
-          eyebrow="A LITTLE CONTEXT"
+          title="How scores work"
           onClose={closeModal}
         >
           <div className="modal-copy">
@@ -1087,11 +932,11 @@ export default function App() {
               </p>
             </div>
             <p>
-              Knightly is an independent project with no Chess.com affiliation.
+              ChessTracker is independent of Chess.com and Lichess.
             </p>
             <h3>How the live scores work</h3>
             <p>
-              Stockfish runs in your browser. Knightly checks what the position
+              Stockfish runs in your browser. ChessTracker checks what the position
               called for before your move, then compares your choice with the
               strongest line it found. One move can count once toward each
               skill it tests.
@@ -1130,7 +975,7 @@ export default function App() {
                 navigate('roadmap')
               }}
             >
-              Explore the build roadmap <ArrowRight size={16} />
+              Roadmap <ArrowRight size={16} />
             </button>
           </div>
         </Modal>
@@ -1209,14 +1054,12 @@ export default function App() {
       )}
       {modal?.type === 'share' && (
         <Modal
-          title="Your profile preview link"
-          eyebrow="COPY AND EXPLORE"
+          title="Copy sample link"
           onClose={closeModal}
         >
           <div className="modal-copy">
             <p>
-              Copy this link to reopen the same sample player and view. The
-              hosted preview follows its existing access permissions.
+              This link opens the current sample profile and view.
             </p>
             <label className="sr-only" htmlFor="share-url">
               Profile preview URL

@@ -1,6 +1,6 @@
-# Knightly — Chess Skill Assessment
+# ChessTracker
 
-A React interface for a competitive chess profile: tactical strengths and weaknesses, rating trends, recent games, and the positions behind a player's decisions.
+ChessTracker analyzes a player’s recent games to build a skill radar and a playstyle profile.
 
 Player search imports completed rated games from Chess.com and Lichess.
 The labeled sample profile previews the eight skill axes and seven playstyle measures.
@@ -14,7 +14,7 @@ npm ci
 npm run dev
 ```
 
-Open the Local URL printed by Vite, normally `http://127.0.0.1:5174`. The project includes VS Code tasks: **Start Knightly**, **Build Knightly**, and **Test sample data**. Press **Ctrl+Shift+B** to build.
+Open the Local URL printed by Vite, normally `http://127.0.0.1:5174`. The VS Code tasks are **Start ChessTracker**, **Build ChessTracker**, and **Test sample data**. Press **Ctrl+Shift+B** to build.
 
 ## Included
 
@@ -24,10 +24,10 @@ Open the Local URL printed by Vite, normally `http://127.0.0.1:5174`. The projec
 - Rating trend, skill fingerprint, score cards, and tactical breakdown dialogs.
 - Win/draw/loss match filters and sample game review dialogs.
 - Sample profile links that preserve the player, time control, window, and view.
-- A build roadmap and clear explanation of the prototype's data limits.
+- Interactive radar points that show skill scores on hover, tap, or keyboard focus.
 
 Choose a platform, enter a username, and select **Find player**. Select
-**View profile** to open the player’s bookmarkable Knightly page. It analyzes
+**View profile** to open the player’s bookmarkable ChessTracker page. It analyzes
 up to 30 games by default in the selected time control. Use the game window
 control to request up to 100 or 300 games.
 
@@ -35,7 +35,7 @@ Switching between Rapid, Blitz and Bullet keeps any analysis already running
 for the same player and game window. Changing the player or window, or
 leaving the profile, stops unfinished work.
 
-Knightly reuses completed results for one hour after analysis. Select
+ChessTracker reuses completed results for one hour after analysis. Select
 **Refresh** to check for new games sooner. The current chart stays visible
 while the update runs. This browser keeps up to 24 results, separated by
 platform, username, time control and game window. It saves the skill and
@@ -155,7 +155,7 @@ moves, central exchanges, trades, material, time use and counterplay.
 Move pace uses Chess.com PGN clock comments or Lichess clock data, with
 increment accounted for. Each measure requires at least five observations.
 These descriptions cannot establish intent and have no effect on skill grades.
-Chess.com and Lichess are independent of Knightly.
+ChessTracker is independent of Chess.com and Lichess.
 
 ## Check and build
 

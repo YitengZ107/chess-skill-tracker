@@ -35,7 +35,7 @@ export function LiveFingerprint({ platformId, username, mode, limit, onScoring }
           <div>
             <h2 id="live-fingerprint-heading">Skill fingerprint</h2>
             <p className="fingerprint-scope">
-              {username} · {mode}
+              {mode}
               {analysis && ` · ${formatCount(analysis.analyzed)} games analyzed`}
               {analysis?.skipped > 0 && ` · ${formatCount(analysis.skipped)} unreadable`}
               {saved && (
@@ -44,11 +44,6 @@ export function LiveFingerprint({ platformId, username, mode, limit, onScoring }
                 </time>
               )}
             </p>
-            {analysis && (
-              <p className="fingerprint-scope">
-                One radar covers the opening, middlegame and endgame. Each spoke reflects the decisions that tested that skill.
-              </p>
-            )}
           </div>
           <div className="analysis-actions">
             {saved && (

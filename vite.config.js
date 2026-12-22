@@ -14,7 +14,7 @@ function publicApiProxy(target, prefix) {
         request.setHeader('Accept', request.path.startsWith('/api/games/user/')
           ? 'application/x-ndjson'
           : 'application/json')
-        request.setHeader('User-Agent', 'Knightly/0.1')
+        request.setHeader('User-Agent', 'ChessTracker/0.1')
       })
     },
   }
