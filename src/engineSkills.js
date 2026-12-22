@@ -1,11 +1,12 @@
 import { Chess } from 'chess.js'
 import { evaluatePlayed, gradeDecision, usableLine, verificationNodes } from './decisionGrade.js'
 import { combineGames, decisionDifficulty, recordDecision } from './decisionDifficulty.js'
+import { gamePhase, lowMaterial } from './gamePhase.js'
 import { positionalSkills } from './positionalSkills.js'
 import { SKILL_AXES } from './skills.js'
 import { gradeFollowThrough, tacticalOpportunity } from './tacticalSkills.js'
+import { summarizeTactics, tacticalLevel } from './tacticalDifficulty.js'
 
-const piecePhase = { p: 0, n: 1, b: 1, r: 2, q: 4, k: 0 }
 const pieceValue = { p: 1, n: 3, b: 3, r: 5, q: 9, k: Infinity }
 const decisionNodes = 6000
 const clearAdvantage = 0.75
@@ -72,44 +73,53 @@ async function assessPosition(board, legal, playedMove, context, evaluate) {
   if (!scout) return null
   const result = await search(verificationNodes, scout.candidates[0].moves[0])
   if (!result) return null
+  const elementaryMate = context.bareKing && result.candidates[0].mate > 0
+  const level = result.tactics && tacticalLevel(result.tactics, scout.candidates, result.candidates, elementaryMate)
+  if (!level) result.tactics = null
 
   const played = playedMate
     ? { moves: [playedMove.lan], mate: 1, expectation: 1 }
     : await evaluatePlayed(playedMove, result.candidates, evaluate)
   if (!played) return null
   const points = gradeDecision(result.candidates[0], played)
-  return { ...result, points, played }
+  return { ...result, points, played, level, elementaryMate }
 }
 
-export async function analyzeEngineSkills(games, evaluate, onProgress = () => {}) {
+export async function analyzeEngineSkills(games, evaluate, onProgress = () => {}, onDecision) {
   const samples = []
   const tacticalEvidence = { multiMove: 0, motifs: {} }
+  const tacticalGames = []
   const board = new Chess()
 
   for (const [index, game] of games.entries()) {
     const totals = Object.fromEntries(SKILL_AXES.map(({ id }) =>
       [id, { weightedPoints: 0, weight: 0, opportunities: 0 }]))
+    const gameTactics = []
+    let phase
     const seen = new Set()
     let tacticsThrough = -1
     let calculationThrough = -1
     let hadAdvantage = false
     for (const [ply, playedMove] of game.moves.entries()) {
-      if (playedMove.color !== game.color) continue
       const fen = playedMove.before
+      board.load(fen)
+      const pieces = board.board().flat().filter(Boolean)
+      phase = gamePhase(board, pieces, phase)
+      if (playedMove.color !== game.color) continue
       const key = fen.split(' ', 4).join(' ')
       const previousLead = hadAdvantage
       hadAdvantage = false
       if (seen.has(key)) continue
       seen.add(key)
 
-      board.load(fen)
       const legal = board.moves({ verbose: true })
       if (legal.length < 2) continue
 
-      const pieces = board.board().flat().filter(Boolean)
       const context = {
         fen,
-        endgame: pieces.reduce((total, piece) => total + piecePhase[piece.type], 0) <= 8,
+        endgame: lowMaterial(pieces),
+        bareKing: pieces.every(piece => piece.color === game.color || piece.type === 'k') &&
+          pieces.some(piece => piece.type === 'q' || piece.type === 'r'),
         underThreat: hasDirectThreat(board, pieces, game.color),
         checkTactics: ply > tacticsThrough,
         checkCalculation: ply > calculationThrough,
@@ -117,9 +127,14 @@ export async function analyzeEngineSkills(games, evaluate, onProgress = () => {}
       }
       const decision = await assessPosition(board, legal, playedMove, context, evaluate)
       if (!decision) continue
-      const { skills, tactics, calculation, points, played, weight } = decision
+      const { skills, tactics, calculation, points, played, weight, level } = decision
       hadAdvantage = played.expectation >= clearAdvantage
-      for (const skill of skills) recordDecision(totals[skill], points, weight)
+      function record(skill, grade) {
+        recordDecision(totals[skill], grade, weight)
+        onDecision?.({ game: index, ply, fen, phase, skill, points: grade,
+          ...(skill === 'tactics' && { level, line: decision.candidates[0].moves }) })
+      }
+      for (const skill of skills) record(skill, points)
 
       // Follow the actual opponent replies. A deviation ends this combination
       // and opens a new decision instead of penalizing a changed position.
@@ -128,25 +143,33 @@ export async function analyzeEngineSkills(games, evaluate, onProgress = () => {}
         const horizon = Math.max(tacticalPlies, calculation)
         const continuation = points === 100 ? played.moves.slice(0, horizon) : []
         const grade = await gradeFollowThrough(game, ply, { points, continuation }, evaluate)
-        function recordSequence(total, plies) {
+        function recordSequence(skill, plies) {
           const end = ply + plies - 1
-          recordDecision(total, grade.lastPly <= end ? grade.points : points, weight)
+          const earned = grade.lastPly <= end ? grade.points : points
+          record(skill, earned)
+          if (skill === 'tactics') {
+            gameTactics.push({ level, points: earned, followed: grade.lastPly >= ply + 4 })
+          }
           return Math.min(end, grade.lastPly)
         }
         if (tactics) {
-          tacticsThrough = recordSequence(totals.tactics, tacticalPlies)
-          tacticalEvidence.multiMove += Number(tactics.multiMove)
+          tacticsThrough = recordSequence('tactics', tacticalPlies)
+          // One queen/rook vs bare king finish can offer mate again every
+          // turn. It is one elementary task, even if the player delays it.
+          if (decision.elementaryMate) tacticsThrough = game.moves.length
+          tacticalEvidence.multiMove += Number(tactics.multiMove && !decision.elementaryMate)
           const motifs = tacticalEvidence.motifs
           for (const motif of tactics.motifs) motifs[motif] = (motifs[motif] ?? 0) + 1
         }
-        if (calculation) calculationThrough = recordSequence(totals.calculation, calculation)
+        if (calculation) calculationThrough = recordSequence('calculation', calculation)
       }
     }
     samples.push(totals)
+    tacticalGames.push(gameTactics)
     onProgress(index + 1)
   }
   const result = Object.fromEntries(SKILL_AXES.map(({ id }) =>
     [id, combineGames(samples.map(sample => sample[id]))]))
-  Object.assign(result.tactics, tacticalEvidence)
+  Object.assign(result.tactics, tacticalEvidence, summarizeTactics(tacticalGames))
   return result
 }

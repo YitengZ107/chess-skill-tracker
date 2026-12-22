@@ -124,7 +124,10 @@ test('an immediate mate can also count toward endgame technique', async () => {
     line('g6g7', 1, 1000), line('g6g3', 0.9, 211),
   ])
 
-  assert.deepEqual(engine.tactics, {
+  const { bands, score, ...performance } = engine.tactics
+  assert.equal(bands.easy.points, 100)
+  assert.ok(score < 100)
+  assert.deepEqual(performance, {
     weightedPoints: 100, weight: 1, opportunities: 1, games: 1, multiMove: 0, motifs: { mateInOne: 1 },
   })
   assert.deepEqual(engine.endgames, { weightedPoints: 100, weight: 1, opportunities: 1, games: 1 })

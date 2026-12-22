@@ -56,11 +56,60 @@ The first matching row applies. A centipawn is one hundredth of a pawn.
 When a forced mate is available, matching or improving its length earns
 100. A slower forced mate earns 60. A non-mating line can earn up to 60
 based on the remaining expected score. Missing or too-shallow evaluations
-are skipped. Each spoke divides the sum of weighted grades by the sum
-of weights and rounds down. Only a perfect set reaches 100. Each spoke
+are skipped. Seven spokes average weighted grades and round down. Tactical
+Execution uses the difficulty model below. Only a perfect set reaches 100. Each spoke
 requires five decisions across at least three games, otherwise it shows
 **Limited evidence**. A single game can contribute at most half the total
 weight. This prevents one extended ending from dominating the profile.
+
+## Game phase and skill
+
+One radar combines the games in the window. The worker tags decisions by
+the position before the move and retains the count and total raw grades by
+phase for each skill. A combination belongs to the phase where it began.
+Phase tags have no effect on the tactical difficulty or the grade.
+
+The opening lasts through move 12 at most and ends sooner when fewer
+than three knights or bishops occupy their original home squares. The
+endgame begins when non-pawn material drops to eight units or less.
+The middlegame covers the positions in between. Phase tags move forward
+only. A promotion can increase the material again without restarting the
+middlegame. The Endgame Technique spoke keeps its own material check.
+
+## Tactical Execution pilot
+
+The two Stockfish searches classify the opportunity before considering
+the player's move. The model checks the distance to a concrete gain, how
+many moves are equivalent, the cost of the alternatives, whether the top
+move changed and whether an apparently sound alternative was refuted.
+
+| Level | Typical decision |
+| --- | --- |
+| Easy | Mate in one, a direct material gain or an elementary rook or queen finish against a lone king |
+| Intermediate | A short combination or a longer line with several equally good starts |
+| Hard | A precise multi-move line with a quiet start, a deceptive alternative or a delayed payoff |
+| Expert | At least three player moves with every other verified candidate earning at most 20, plus a fourth move or a discovery on verification |
+
+Repeated chances to finish a bare king with heavy pieces count as one
+elementary task. A material line must involve a check by the player or
+the capture of a non-pawn by the player before or at the payoff. Routine
+pawn pickups and unobstructed promotions by themselves stay out of tactics.
+
+Each observed grade contributes 0, 0.2, 0.6 or 1 credit. The model fits
+one ability value to these credits, using expected credit
+`1 / (1 + exp(difficulty - ability))`. The four provisional difficulty
+values are −2.25, −0.75, 0.75 and 2.25. The fitting equation balances
+the sum of observed minus expected credits against `ability / 4` to
+moderate small samples. The game cap applies before fitting. The ordinary
+one-to-four difficulty weights are excluded from this fit.
+
+The spoke reports the predicted average credit across an even mix of the
+four levels on a 0–100 scale. Unseen levels add no observations or misses.
+The model extrapolates more when coverage is narrow. Zero total credit
+scores zero. A 100 requires perfect grades and at least five expert lines
+across three or more games in which the player demonstrated at least three
+moves of the solution. Other results are capped at 99. The parameters are
+experimental and have not been calibrated against a population of players.
 
 ## Which decisions count
 
@@ -80,7 +129,7 @@ and repeated positions within the same game are skipped. Tactical and
 calculation sequences can lose credit on a later missed move. A different
 opponent reply ends that comparison. Scores use only the observed moves.
 
-Each decision starts with weight one. Extra weight applies for a costly
+For the seven weighted averages, each decision starts with weight one. Extra weight applies for a costly
 second choice, a delayed or forcing sequence, and a plausible inferior
 alternative or a best move that changed on verification. The maximum
 weight is four. Immediate tactical captures and mate in one keep weight
@@ -117,6 +166,8 @@ src/playerApi.js  Public Chess.com and Lichess profile and game requests
 src/gameAnalysis.js   PGN replay and clock extraction
 src/decisionGrade.js  Shared grade thresholds and played-move evaluation
 src/decisionDifficulty.js  Difficulty weights and forcing sequences
+src/tacticalDifficulty.js  Tactical levels and difficulty-adjusted score
+src/gamePhase.js       Opening, middlegame and endgame tags
 src/skills.js          Skill descriptions and evidence requirements
 src/positionalSkills.js   Attack, positional and pawn decisions
 src/playstyle.js       Observed tendencies independent of engine grades

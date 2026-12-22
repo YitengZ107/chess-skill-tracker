@@ -28,8 +28,16 @@ self.onmessage = async ({ data }) => {
     try {
       reportProgress(0)
       engine = await createStockfish()
-      const engineSkills = await analyzeEngineSkills(analyzedGames, engine.evaluate, reportProgress)
-      self.postMessage({ status: 'complete', ...totals, ...engineSkills })
+      // Retain phase context for analysis without storing any raw positions or
+      // dividing a small game window into three independent player scores.
+      const phases = { opening: {}, middlegame: {}, endgame: {} }
+      const engineSkills = await analyzeEngineSkills(analyzedGames, engine.evaluate, reportProgress,
+        ({ phase, skill, points }) => {
+          const aggregate = phases[phase][skill] ??= { opportunities: 0, points: 0 }
+          aggregate.opportunities++
+          aggregate.points += points
+        })
+      self.postMessage({ status: 'complete', ...totals, ...engineSkills, phases })
     } catch (error) {
       self.postMessage({ status: 'complete', ...totals, engineError: error.message })
     } finally {

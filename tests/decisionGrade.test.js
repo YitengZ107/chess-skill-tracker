@@ -39,13 +39,18 @@ test('forced mates use distance before outcome, even when WDL is identical', () 
   assert.equal(gradeDecision(line(500, 1), mate(3)), 100)
 })
 
-test('every live axis uses earned points, enough evidence and an exact perfect score', () => {
+test('every live axis requires evidence, and only tactics uses the difficulty estimate', () => {
   for (const axis of SKILL_AXES) {
     const short = observedSkill(axis, { weightedPoints: 800, weight: 8, opportunities: 4, games: 4, multiMove: 2 })
     assert.equal(short.score, null)
     assert.equal(short.status, 'Limited evidence')
     assert.equal(observedSkill(axis, undefined).score, null)
     const sample = { opportunities: 100, weight: 100, games: 12, multiMove: 2 }
+    if (axis.id === 'tactics') {
+      assert.equal(observedSkill(axis, { ...sample, weightedPoints: 10_000 }).score, null)
+      assert.equal(observedSkill(axis, { ...sample, weightedPoints: 10_000, score: 73 }).score, 73)
+      continue
+    }
     assert.equal(observedSkill(axis, { ...sample, weightedPoints: 10_000 }).score, 100)
     assert.equal(observedSkill(axis, { ...sample, weightedPoints: 9960 }).score, 99)
     assert.equal(observedSkill(axis, { ...sample, weightedPoints: 0 }).score, 0)

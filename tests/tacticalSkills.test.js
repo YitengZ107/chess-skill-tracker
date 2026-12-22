@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { Chess } from 'chess.js'
 import { observedSkill, SKILL_AXES } from '../src/data.js'
 import { analyzeEngineSkills } from '../src/engineSkills.js'
+import { summarizeTactics } from '../src/tacticalDifficulty.js'
 import {
   gradeFollowThrough,
   inspectMaterialLine,
@@ -15,10 +16,13 @@ function line(moves, expectation, { mate = null, centipawns = null } = {}) {
   return { moves, expectation, depth: 12, mate, centipawns }
 }
 
-async function analyzeTactic(played, evaluate) {
+async function analyzeTactic(played, evaluate, expectedLevel) {
   const game = { color: played.color, moves: [played] }
   const result = await analyzeEngineSkills([game], evaluate)
-  return result.tactics
+  const { bands, score, ...performance } = result.tactics
+  assert.equal(bands[expectedLevel].opportunities, 1)
+  assert.ok(Number.isFinite(score))
+  return performance
 }
 
 test('identifies a material-winning fork and a skewer after the reply', () => {
@@ -37,7 +41,7 @@ test('a winning fallback gets partial credit when a stronger mate is available',
   const played = board.move('Qg3')
   const result = await analyzeTactic(played, async () => [
     line(['g6g3'], 0.95, { mate: 3 }),
-  ])
+  ], 'easy')
   assert.deepEqual(result, { weightedPoints: 60, weight: 1, opportunities: 1, games: 1, multiMove: 0, motifs: { mateInOne: 1 } })
 })
 
@@ -48,7 +52,7 @@ test('a verified material tactic is graded from the position before the player m
     line(fork, 0.78, { centipawns: 185 }),
     line(['a1a2'], 0.32, { centipawns: -105 }),
   ]
-  const result = await analyzeTactic(played, async () => candidates)
+  const result = await analyzeTactic(played, async () => candidates, 'intermediate')
   assert.deepEqual(result, { weightedPoints: 0, weight: 3, opportunities: 1, games: 1, multiMove: 1, motifs: { fork: 1 } })
 })
 
@@ -64,9 +68,9 @@ test('a longer mate is confirmed with a deeper search and gets full credit when 
   const result = await analyzeTactic(played, async (_, { nodes }) => {
     budgets.push(nodes)
     return candidates
-  })
+  }, 'easy')
   assert.deepEqual(budgets, [6000, 24_000])
-  assert.deepEqual(result, { weightedPoints: 400, weight: 4, opportunities: 1, games: 1, multiMove: 1, motifs: { forcedMate: 1 } })
+  assert.deepEqual(result, { weightedPoints: 400, weight: 4, opportunities: 1, games: 1, multiMove: 0, motifs: { forcedMate: 1 } })
 })
 
 test('missing the follow-through reduces the grade for the same combination', async () => {
@@ -94,9 +98,16 @@ test('perfect results on mate in one alone cannot max out the live tactical scor
   assert.equal(repeatedBasics.status, 'Limited evidence')
 })
 
-test('a sufficiently supported tactical score reaches the outer ring only with full credit', () => {
+test('only demonstrated expert play with full credit reaches the tactical outer ring', () => {
   const axis = SKILL_AXES.find(skill => skill.id === 'tactics')
-  const sample = { weightedPoints: 10_000, weight: 100, opportunities: 100, games: 5, multiMove: 2 }
-  assert.equal(observedSkill(axis, sample).score, 100)
-  assert.equal(observedSkill(axis, { ...sample, weightedPoints: 9960 }).score, 99)
+  const expert = { level: 'expert', followed: true, points: 100 }
+  const sample = { weight: 5, opportunities: 5, games: 3, multiMove: 5 }
+  const score = last => observedSkill(axis, {
+    ...sample,
+    ...summarizeTactics([[expert, expert], [expert, expert], [last]]),
+  }).score
+  assert.equal(score(expert), 100)
+  assert.ok(score({ ...expert, followed: false }) < 100)
+  assert.ok(score({ ...expert, points: 60 }) < 100)
+  assert.ok(score({ ...expert, level: 'intermediate' }) < 100)
 })

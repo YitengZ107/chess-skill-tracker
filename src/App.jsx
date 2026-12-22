@@ -1105,11 +1105,17 @@ export default function App() {
               also requires two multi-move combinations.
             </p>
             <p>
-              A multi-move combination can count more than taking a hanging
-              piece. Knightly estimates difficulty from the alternatives, the
-              cost of missing the best move and how the line unfolds. The
-              grades describe these games and have no rating or percentile
-              equivalent.
+              Tactical Execution estimates how you would perform on an even
+              mix of easy, intermediate, hard and expert tactics. Difficulty
+              depends on how long the combination takes, which alternatives
+              work and what a deeper search reveals. A level you never faced
+              adds uncertainty and carries no misses.
+            </p>
+            <p>
+              A perfect tactical score requires full credit throughout and
+              follow-through on five expert combinations across at least
+              three games. The other skills use difficulty-weighted averages.
+              These estimates have no rating or percentile equivalent.
             </p>
             <p>
               Calculation estimates performance in sharp sequences. Your

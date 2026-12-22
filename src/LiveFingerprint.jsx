@@ -39,7 +39,7 @@ export function LiveFingerprint({ platformId, username, mode, limit, onScoring }
             </p>
             {complete && !error && (
               <p className="fingerprint-scope">
-                Each spoke shows how well you handled a type of decision. Harder choices carry more weight.
+                One radar covers the opening, middlegame and endgame. Each spoke reflects the decisions that tested that skill.
               </p>
             )}
           </div>

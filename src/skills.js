@@ -1,7 +1,7 @@
 export const SKILL_AXES = [
   {
     id: 'tactics', name: 'Tactical Execution', axisLabel: 'Tactics',
-    description: 'Grades how well you spot and finish forcing wins such as forks, skewers, winning captures and mating sequences.',
+    description: 'Estimates how well you find and finish tactics across four difficulty levels, from hanging pieces to deep combinations.',
   },
   {
     id: 'calculation', name: 'Calculation', axisLabel: 'Calculation',
@@ -37,9 +37,12 @@ export function observedSkill(axis, counts) {
   if (!counts) return { ...axis, score: null }
   const limited = counts.opportunities < 5 || (counts.games ?? 0) < 3 ||
     (axis.id === 'tactics' && (counts.multiMove ?? 0) < 2)
+  const score = axis.id === 'tactics'
+    ? counts.score
+    : counts.weight ? Math.floor(counts.weightedPoints / counts.weight) : null
   return {
     ...axis,
-    score: limited || !counts.weight ? null : Math.floor(counts.weightedPoints / counts.weight),
+    score: limited || !Number.isFinite(score) ? null : score,
     status: limited ? 'Limited evidence' : undefined,
   }
 }
