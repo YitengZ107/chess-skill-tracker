@@ -31,6 +31,17 @@ Choose a platform, enter a username, and select **Find player**. Select
 up to 30 games by default in the selected time control. Use the game window
 control to request up to 100 or 300 games.
 
+Switching between Rapid, Blitz and Bullet keeps any analysis already running
+for the same player and game window. Changing the player or window, or
+leaving the profile, stops unfinished work.
+
+Knightly reuses completed results for one hour after analysis. Select
+**Refresh** to check for new games sooner. The current chart stays visible
+while the update runs. This browser keeps up to 24 results, separated by
+platform, username, time control and game window. It saves the skill and
+playstyle summaries without the game moves. If browser storage is
+unavailable, results can still be reused until the page reloads.
+
 ## How live decisions are graded
 
 Stockfish.js 19 Lite runs locally in a single-threaded WebAssembly worker.
@@ -175,6 +186,8 @@ src/tacticalSkills.js   Forcing lines, tactical motifs, and continuation grades
 src/engineSkills.js   Position classification and evaluation for eight skills
 src/stockfish.js      Stockfish UCI worker connection
 src/analysisWorker.js  Game import and analysis off the browser's main thread
+src/analysisSession.js  In-progress analysis by time control
+src/analysisCache.js   Completed results and expiration in browser storage
 src/styles.css    Responsive design system
 tests/            Node.js built-in tests
 PROJECT_SPEC.md   Product requirements and implementation phases
@@ -184,7 +197,7 @@ PROJECT_SPEC.md   Product requirements and implementation phases
 
 ## Next implementation phase
 
-Add persistent analysis, deeper tactical detectors, and calibration against
+Add cross-device analysis history, deeper tactical detectors, and calibration against
 comparable players. The live fingerprint runs in browser workers and requires
 no API token. The [Stockfish.js release and corresponding source](https://github.com/nmrugg/stockfish.js/releases/tag/v19.0.2)
 are also recorded with the assets in `public/stockfish`.

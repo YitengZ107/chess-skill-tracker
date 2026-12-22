@@ -1,30 +1,32 @@
-import { useEffect, useState } from 'react'
-import { CircleHelp } from 'lucide-react'
+import { useLayoutEffect, useMemo, useState } from 'react'
+import { CircleHelp, RefreshCw } from 'lucide-react'
 import { Fingerprint, Playstyle } from './Charts.jsx'
 import { observedSkill, SKILL_AXES } from './skills.js'
+import { analysisKey } from './analysisCache.js'
+import { createAnalysisSession } from './analysisSession.js'
 
 function formatCount(value) {
   return value.toLocaleString()
 }
 
 export function LiveFingerprint({ platformId, username, mode, limit, onScoring }) {
-  const [analysis, setAnalysis] = useState({ status: 'fetching' })
-  const [attempt, setAttempt] = useState(0)
+  const [panels, setPanels] = useState({})
+  const [session] = useState(() => createAnalysisSession(
+    (key, panel) => setPanels(current => ({ ...current, [key]: panel })),
+    () => new Worker(new URL('./analysisWorker.js', import.meta.url), { type: 'module' }),
+  ))
+  const request = useMemo(() => ({ platformId, username, mode, limit }), [platformId, username, mode, limit])
 
-  useEffect(() => {
-    const worker = new Worker(new URL('./analysisWorker.js', import.meta.url), { type: 'module' })
-    worker.onmessage = ({ data }) => setAnalysis(data)
-    worker.onerror = () => setAnalysis({
-      status: 'error',
-      message: 'Couldn’t start the game analysis. Try again.',
-    })
-    worker.postMessage({ platformId, username, mode, limit })
-    return () => worker.terminate()
-  }, [platformId, username, mode, limit, attempt])
+  useLayoutEffect(() => session.dispose, [session])
+  useLayoutEffect(() => { session.load(request) }, [session, request])
 
-  const { status } = analysis
-  const complete = status === 'complete' && analysis.analyzed > 0
-  const error = status === 'error' ? analysis.message : analysis.engineError
+  const { saved, update } = panels[analysisKey(request)] ?? {}
+  const status = update?.status
+  const busy = ['fetching', 'preparing', 'analyzing'].includes(status)
+  const error = status === 'error' ? update.message : update?.engineError
+  const analysis = saved?.result
+  const style = analysis?.style ?? update?.style
+  const refresh = () => session.load(request, { refresh: true, previous: saved })
 
   return (
     <div className="live-analysis">
@@ -34,18 +36,30 @@ export function LiveFingerprint({ platformId, username, mode, limit, onScoring }
             <h2 id="live-fingerprint-heading">Skill fingerprint</h2>
             <p className="fingerprint-scope">
               {username} · {mode}
-              {complete && ` · ${formatCount(analysis.analyzed)} games analyzed`}
-              {complete && analysis.skipped > 0 && ` · ${formatCount(analysis.skipped)} unreadable`}
+              {analysis && ` · ${formatCount(analysis.analyzed)} games analyzed`}
+              {analysis?.skipped > 0 && ` · ${formatCount(analysis.skipped)} unreadable`}
+              {saved && (
+                <time dateTime={new Date(saved.savedAt).toISOString()}>
+                  {' · Updated '}{new Date(saved.savedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                </time>
+              )}
             </p>
-            {complete && !error && (
+            {analysis && (
               <p className="fingerprint-scope">
                 One radar covers the opening, middlegame and endgame. Each spoke reflects the decisions that tested that skill.
               </p>
             )}
           </div>
-          <button className="icon-button" onClick={onScoring} aria-label="How skill scores work">
-            <CircleHelp size={17} />
-          </button>
+          <div className="analysis-actions">
+            {saved && (
+              <button className="button button-outline" onClick={refresh} disabled={busy}>
+                <RefreshCw size={13} aria-hidden="true" /> {busy ? 'Refreshing…' : 'Refresh'}
+              </button>
+            )}
+            <button className="icon-button" onClick={onScoring} aria-label="How skill scores work">
+              <CircleHelp size={17} />
+            </button>
+          </div>
         </div>
         <div role="status">
           {status === 'fetching' && <p className="search-pending">Fetching recent rated games…</p>}
@@ -53,34 +67,27 @@ export function LiveFingerprint({ platformId, username, mode, limit, onScoring }
           {status === 'analyzing' && (
             <>
               <p className="search-pending">
-                {formatCount(analysis.evaluated)} of {formatCount(analysis.analyzed)} games analyzed
-                {analysis.skipped > 0 && ` · ${formatCount(analysis.skipped)} unreadable`}
+                {formatCount(update.evaluated)} of {formatCount(update.analyzed)} games analyzed
+                {update.skipped > 0 && ` · ${formatCount(update.skipped)} unreadable`}
               </p>
-              <progress aria-label="Stockfish analysis" value={analysis.evaluated} max={analysis.analyzed} />
+              <progress aria-label="Stockfish analysis" value={update.evaluated} max={update.analyzed} />
             </>
           )}
           {status === 'empty' && <p className="search-pending">No completed rated {mode.toLowerCase()} games found.</p>}
-          {status === 'complete' && !complete && <p className="search-pending">The imported games could not be read.</p>}
+          {status === 'complete' && !error && <p className="search-pending">The imported games could not be read.</p>}
+          {saved && update && !busy && <p className="search-pending">Showing the previous analysis.</p>}
         </div>
         {error && (
           <div>
             <p className="search-error" role="alert">
-              {analysis.engineError ? `${error} Playstyle is available below.` : error}
+              {!saved && update.engineError ? `${error} Playstyle is available below.` : error}
             </p>
-            <button
-              className="button button-outline live-retry"
-              onClick={() => {
-                setAnalysis({ status: 'fetching' })
-                setAttempt(attempt => attempt + 1)
-              }}
-            >
-              Retry analysis
-            </button>
+            {!saved && <button className="button button-outline live-retry" onClick={refresh}>Retry analysis</button>}
           </div>
         )}
-        {complete && !error && <Fingerprint skills={SKILL_AXES.map(axis => observedSkill(axis, analysis[axis.id]))} />}
+        {analysis && <Fingerprint skills={SKILL_AXES.map(axis => observedSkill(axis, analysis[axis.id]))} />}
       </section>
-      {analysis.style && <Playstyle style={analysis.style} />}
+      {style && <Playstyle key={mode} style={style} />}
     </div>
   )
 }

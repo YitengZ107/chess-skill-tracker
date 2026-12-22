@@ -750,7 +750,7 @@ export default function App() {
                 </div>
               </div>
               <LiveFingerprint
-                key={`${mode}-${sampleSize}`}
+                key={`${livePlayer.platformId}-${livePlayer.username}-${sampleSize}`}
                 onScoring={() => setModal({ type: 'scoring' })}
                 platformId={livePlayer.platformId}
                 username={livePlayer.username}
