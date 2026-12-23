@@ -326,24 +326,25 @@ function Roadmap() {
     },
     {
       stage: '02',
-      state: 'Next up',
-      title: 'Game history',
-      description: 'Bring more of the sample profile to player searches.',
+        state: 'Built',
+        title: 'Background analysis',
+        description: 'On sites with server analysis enabled, close the tab and come back to your results.',
       points: [
-        'Rating history',
-        'Game reviews',
-        'Tactical breakdowns',
+          'Live progress and cancellation',
+          'Saved analysis history',
+          'Recovery after interruptions',
       ],
+        current: true,
     },
     {
       stage: '03',
-      state: 'On the horizon',
-      title: 'Player comparisons',
-      description: 'Compare players at similar ratings.',
+        state: 'Next up',
+        title: 'Faster refreshes',
+        description: 'Reuse earlier analysis when the same games appear in your latest window.',
       points: [
-        'Rating-bracket benchmarks',
-        'Estimated strength & archetypes',
-        'Scouting and training',
+          'Check for new games',
+          'Reuse compatible evaluations',
+          'Recalculate the full profile',
       ],
     },
   ]
@@ -351,6 +352,7 @@ function Roadmap() {
     <div className="roadmap-content">
       <div className="roadmap-intro">
         <h1>Roadmap</h1>
+          <p>Later releases will add rating comparisons, game review, personalized training and accounts.</p>
       </div>
       <div className="roadmap-grid">
         {stages.map(stage => (
@@ -936,7 +938,7 @@ export default function App() {
             </p>
             <h3>How the live scores work</h3>
             <p>
-              Stockfish runs in your browser. ChessTracker checks what the position
+              Stockfish evaluates each game. ChessTracker checks what the position
               called for before your move, then compares your choice with the
               strongest line it found. One move can count once toward each
               skill it tests.

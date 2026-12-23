@@ -1,0 +1,21 @@
+FROM node:24-trixie-slim AS engine
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+
+FROM python:3.14-slim-trixie
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 libatomic1 && rm -rf /var/lib/apt/lists/*
+COPY --from=engine /usr/local/bin/node /usr/local/bin/node
+WORKDIR /app/backend
+COPY backend/requirements.txt ./
+RUN python -m pip install --no-cache-dir -r requirements.txt
+COPY backend/tracker ./tracker
+COPY --from=engine /app/node_modules /app/node_modules
+COPY package.json /app/
+COPY src /app/src
+COPY public/stockfish /app/public/stockfish
+COPY scripts/server-analysis.js scripts/stockfish-thread.cjs /app/scripts/
+USER 10001:10001
+RUN node --input-type=module -e "import '../src/analysisEvidence.js'; import '../src/playerApi.js'"
+CMD ["python", "-m", "celery", "-A", "tracker.worker:app", "worker", "--concurrency=1", "--loglevel=INFO"]

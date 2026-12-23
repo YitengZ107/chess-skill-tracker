@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from typing import Annotated, Literal, get_args
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
@@ -95,11 +96,25 @@ class GameAnalysis(StrictModel):
         return self
 
 
-class Snapshot(StrictModel):
+class JobRequest(StrictModel):
     platformId: Platform
     username: Handle
     mode: Mode
     limit: Literal[30, 100, 300]
+
+
+class Job(JobRequest):
+    id: UUID
+    updatedAt: datetime
+    state: Literal["queued", "running", "completed", "cancelled", "failed"]
+    total: int
+    evaluated: int
+    skipped: int
+    message: str | None
+    snapshotId: int | None
+
+
+class Snapshot(JobRequest):
     version: Literal[VERSION]
     skipped: Count
     games: Annotated[list[GameAnalysis], Field(min_length=1, max_length=300)]
@@ -130,10 +145,12 @@ class Created(StrictModel):
 class SavedSnapshot(Snapshot):
     id: int
     savedAt: datetime
+    source: Literal["browser", "server"]
 
 
 class Summary(StrictModel):
     id: int
+    source: Literal["browser", "server"]
     savedAt: datetime
     skipped: int
     analyzed: int

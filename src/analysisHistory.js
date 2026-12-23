@@ -14,23 +14,51 @@ function browserKey(storage) {
   return key
 }
 
-export function createHistory(base, storage = () => window.localStorage) {
+export function createHistory(base, storage = () => window.localStorage, enableJobs = false) {
   if (!base) return null
-  const path = base.replace(/\/$/, '') + '/analyses'
-  async function request(suffix, signal, body) {
+  const path = base.replace(/\/$/, '')
+  async function request(suffix, signal, body, resource = '/analyses') {
     const headers = { Authorization: `Bearer ${browserKey(storage())}` }
     const timeout = AbortSignal.timeout(10_000)
     if (body) headers['Content-Type'] = 'application/json'
-    const response = await fetch(path + suffix, {
+    const response = await fetch(path + resource + suffix, {
       method: body ? 'POST' : 'GET', headers, redirect: 'error',
       body: body && JSON.stringify(body),
       signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
     })
-    if (!response.ok) throw new Error(`History unavailable (${response.status})`)
+    if (!response.ok) throw Object.assign(new Error(`History unavailable (${response.status})`), { status: response.status })
     return response.json()
   }
 
+  // Keep a pointer across reloads, even when refreshing a still-fresh chart.
+  const pointer = key => 'chesstracker:job:' + analysisVersion + ':' + key
+  const jobs = enableJobs ? {
+    pending(key) {
+      try {
+        const id = storage().getItem(pointer(key))
+        if (/^[a-f0-9-]{36}$/.test(id)) return id
+      } catch { /* Browser-only analysis can still run. */ }
+    },
+    async start(profile, signal) {
+      const job = await request('', signal, profile, '/jobs')
+      try { storage().setItem(pointer(analysisKey(profile)), job.id) } catch { /* Storage quota. */ }
+      return job
+    },
+    read(id, signal) {
+      return request('/' + id, signal, undefined, '/jobs')
+    },
+    cancel(id, signal) {
+      return request('/' + id + '/cancel', signal, {}, '/jobs')
+    },
+    forget(key, id) {
+      try {
+        if (this.pending(key) === id) storage().removeItem(pointer(key))
+      } catch { /* Another tab may already have cleared storage. */ }
+    },
+  } : null
+
   return {
+    jobs,
     save(profile, skipped, evidence) {
       return request('', undefined, { ...profile, version: analysisVersion, skipped, ...evidence })
     },
@@ -53,7 +81,7 @@ export function createHistory(base, storage = () => window.localStorage) {
         .some(([skill, score]) => snapshot.scores[skill] !== score)) {
         throw new Error('Inconsistent analysis')
       }
-      return { key, savedAt, result }
+      return { key, savedAt, result, source: snapshot.source }
     },
   }
 }

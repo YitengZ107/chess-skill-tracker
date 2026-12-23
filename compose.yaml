@@ -1,5 +1,13 @@
 # Development only. The database is reachable only on the Compose network.
 services:
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
   db:
     image: postgres:17-bookworm
     environment:
@@ -25,7 +33,9 @@ services:
 
   api:
     build: ./backend
-    environment: *database
+    environment:
+      <<: *database
+      ENABLE_ANALYSIS_JOBS: "1"
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -37,10 +47,35 @@ services:
       timeout: 4s
       retries: 20
 
+  dispatcher:
+    build: ./backend
+    environment: &queue
+      <<: *database
+      REDIS_URL: redis://redis:6379/0
+    command: ["python", "-m", "tracker.dispatcher"]
+    restart: unless-stopped
+    depends_on: &queue_dependencies
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    environment: *queue
+    init: true
+    restart: unless-stopped
+    mem_limit: 1g
+    cpus: 1
+    depends_on: *queue_dependencies
+
   web:
     build: .
     environment:
       VITE_HISTORY_API: /api/v1
+      VITE_ANALYSIS_JOBS: "1"
       HISTORY_PROXY_TARGET: http://api:8000
     depends_on:
       api:

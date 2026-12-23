@@ -8,7 +8,8 @@ function retryDelay(response, fallback) {
   return Number.isFinite(delay) ? Math.max(fallback, delay) : fallback
 }
 
-async function requestPublic(url, platform, { signal, accept, gameHistory = false } = {}) {
+async function requestPublic(url, platform, { signal, accept, gameHistory = false, transport } = {}) {
+  if (transport) return transport(url, accept)
   const host = globalThis.location?.hostname
   const remote = new URL(url)
   const platformPath = platform === 'Chess.com' ? 'chesscom' : 'lichess'
@@ -85,8 +86,8 @@ export function fetchLichessPlayer(username, signal) {
   )
 }
 
-async function readChessComArchive(url) {
-  const response = await requestPublic(url, 'Chess.com', { gameHistory: true })
+async function readChessComArchive(url, transport) {
+  const response = await requestPublic(url, 'Chess.com', { gameHistory: true, transport })
   return response.json().catch(() => {
     throw new Error('Chess.com returned an unreadable game archive.')
   })
@@ -107,9 +108,9 @@ function chessComMetadata(game, color) {
   }
 }
 
-async function fetchChessComGames(username, speed, limit) {
+async function fetchChessComGames(username, speed, limit, transport) {
   const base = `https://api.chess.com/pub/player/${encodeURIComponent(username)}/games`
-  const { archives } = await readChessComArchive(`${base}/archives`)
+  const { archives } = await readChessComArchive(`${base}/archives`, transport)
   if (!Array.isArray(archives)) throw new Error('Chess.com returned an unreadable archive list.')
 
   // Reconstruct URLs from the month, so the request stays on the public API host.
@@ -117,7 +118,7 @@ async function fetchChessComGames(username, speed, limit) {
     .sort().reverse()
   const games = new Map()
   for (const month of months) {
-    const archive = await readChessComArchive(`${base}/${month}`)
+    const archive = await readChessComArchive(`${base}/${month}`, transport)
     if (!Array.isArray(archive.games)) throw new Error('Chess.com returned an unreadable game archive.')
 
     const recentGames = archive.games.toSorted((first, second) => second.end_time - first.end_time)
@@ -136,7 +137,7 @@ async function fetchChessComGames(username, speed, limit) {
   return [...games.values()]
 }
 
-async function fetchLichessGames(username, speed, limit) {
+async function fetchLichessGames(username, speed, limit, transport) {
   const params = new URLSearchParams({
     max: String(limit),
     perfType: speed,
@@ -148,6 +149,7 @@ async function fetchLichessGames(username, speed, limit) {
   const url = `https://lichess.org/api/games/user/${encodeURIComponent(username)}?${params}`
   const response = await requestPublic(url, 'Lichess', {
     accept: 'application/x-ndjson',
+    transport,
     gameHistory: true,
   })
   let games
@@ -188,10 +190,10 @@ async function fetchLichessGames(username, speed, limit) {
   }).slice(0, limit)
 }
 
-export function fetchRecentGames({ platformId, username, mode, limit }) {
+export function fetchRecentGames({ platformId, username, mode, limit }, transport) {
   const handle = username.trim().toLowerCase()
   const speed = mode.toLowerCase()
   return platformId === 'lichess'
-    ? fetchLichessGames(handle, speed, limit)
-    : fetchChessComGames(handle, speed, limit)
+    ? fetchLichessGames(handle, speed, limit, transport)
+    : fetchChessComGames(handle, speed, limit, transport)
 }

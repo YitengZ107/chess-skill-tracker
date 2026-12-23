@@ -23,6 +23,13 @@ jobs:
   history:
     runs-on: ubuntu-latest
     services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 3s --health-timeout 3s --health-retries 20
       postgres:
         image: postgres:17-bookworm
         env:
@@ -36,6 +43,8 @@ jobs:
           --health-interval 3s --health-timeout 3s --health-retries 20
     env:
       TEST_DATABASE_URL: postgresql://tracker:ci-only@127.0.0.1:5432/tracker
+      TEST_REDIS_URL: redis://127.0.0.1:6379/14
+      TEST_BROWSER: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,7 +64,19 @@ jobs:
       - run: npm run build
         env:
           VITE_HISTORY_API: /api/v1
-      - run: docker compose up --build --wait --wait-timeout 120
+          VITE_ANALYSIS_JOBS: "1"
+      - run: docker compose up --build --wait --wait-timeout 180
+      - run: docker compose exec -T worker python -m celery -A tracker.worker:app inspect ping --timeout 10
+      - name: Verify the worker image can start Stockfish
+        run: |
+          docker compose exec -T -w /app worker node -e "
+            const thread = new (require('node:worker_threads').Worker)('./scripts/stockfish-thread.cjs')
+            const timeout = setTimeout(() => process.exit(1), 15000)
+            thread.on('message', line => {
+              if (line === 'uciok') { clearTimeout(timeout); thread.terminate() }
+            })
+            thread.postMessage('uci')
+          "
       - run: curl --fail --retry 5 --retry-connrefused http://127.0.0.1:5174/
       - run: curl --fail http://127.0.0.1:8000/health
       - run: node scripts/check-history.js

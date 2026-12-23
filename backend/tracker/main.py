@@ -5,6 +5,7 @@ import re
 from contextlib import asynccontextmanager
 from time import perf_counter
 from typing import Annotated
+from uuid import UUID
 
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
@@ -16,8 +17,18 @@ from psycopg.conninfo import conninfo_to_dict
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool, PoolTimeout, TooManyRequests
 
-from . import history
-from .schemas import Created, Handle, HistoryPage, Mode, Platform, SavedSnapshot, Snapshot
+from . import history, jobs
+from .schemas import (
+    Created,
+    Handle,
+    HistoryPage,
+    Job,
+    JobRequest,
+    Mode,
+    Platform,
+    SavedSnapshot,
+    Snapshot,
+)
 
 logger = logging.getLogger("uvicorn.error")
 MAX_BODY = 2 * 1024 * 1024
@@ -45,7 +56,7 @@ async def lifespan(app: FastAPI):
         yield
 
 
-app = FastAPI(title="ChessTracker history", version="1.0", lifespan=lifespan)
+app = FastAPI(title="ChessTracker", version="1.1", lifespan=lifespan)
 
 
 def browser_owner(
@@ -140,8 +151,33 @@ async def storage_failure(request, exc):
 @app.get("/health")
 def health(request: Request):
     with request.app.state.pool.connection() as db:
-        db.execute("SELECT 1 FROM snapshots LIMIT 0")
+        db.execute("SELECT 1 FROM snapshots, analysis_jobs LIMIT 0")
     return {"status": "ok"}
+
+
+@app.post("/api/v1/jobs", status_code=202, response_model=Job, responses={200: {"model": Job}})
+def start_job(profile: JobRequest, owner: Owner, request: Request, response: Response):
+    if os.getenv("ENABLE_ANALYSIS_JOBS") != "1":
+        raise HTTPException(503, "Server analysis is disabled")
+    try:
+        with request.app.state.pool.connection() as db:
+            item, created = jobs.submit(db, owner, profile)
+    except jobs.CapacityError:
+        raise HTTPException(429, "Analysis queue full", headers={"Retry-After": "30"}) from None
+    response.headers["Location"] = f"/api/v1/jobs/{item['id']}"
+    if not created:
+        response.status_code = 200
+    return item
+
+
+@app.get("/api/v1/jobs/{job_id}", response_model=Job)
+@app.post("/api/v1/jobs/{job_id}/cancel", response_model=Job)
+def read_or_cancel_job(job_id: UUID, owner: Owner, request: Request):
+    with request.app.state.pool.connection() as db:
+        item = jobs.lookup(db, owner, job_id, cancel=request.method == "POST")
+    if not item:
+        raise HTTPException(404, "Job not found")
+    return item
 
 
 @app.post(

@@ -22,7 +22,7 @@ function publicApiProxy(target, prefix) {
 
 const proxy = {
   // History uses its own upstream. Never forward its bearer key to a chess provider.
-  '^/api/v1/analyses(?:/|\\?|$)': {
+  '^/api/v1/(?:analyses|jobs)(?:/|\\?|$)': {
     target: process.env.HISTORY_PROXY_TARGET || 'http://127.0.0.1:8000',
     changeOrigin: true,
   },

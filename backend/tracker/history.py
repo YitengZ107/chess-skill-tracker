@@ -13,7 +13,7 @@ def digest(value) -> bytes:
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).digest()
 
 
-def save(db: Connection, owner: bytes, snapshot: Snapshot) -> tuple[int, bool]:
+def save(db: Connection, owner: bytes, snapshot: Snapshot, *, server=False) -> tuple[int, bool]:
     platform = snapshot.platformId
     identity = (platform, snapshot.username)
     db.execute(
@@ -28,21 +28,27 @@ def save(db: Connection, owner: bytes, snapshot: Snapshot) -> tuple[int, bool]:
     ).fetchone()["id"]
 
     body = snapshot.model_dump()
-    fingerprint = digest(body)
+
+    # Keep existing browser digests stable. A matching upload must never take
+    # the place of evidence produced by the server or inherit its provenance.
+    def fingerprint(value):
+        return digest(["server", value] if server else value)
+
     params = {
+        "source": "server" if server else "browser",
         "owner": owner,
         "player": player,
         "version": snapshot.version,
         "mode": snapshot.mode,
         "size": snapshot.limit,
         "skipped": snapshot.skipped,
-        "digest": fingerprint,
+        "digest": fingerprint(body),
         "platform": platform,
     }
     row = db.execute(
         """
-        INSERT INTO snapshots (owner_hash, player_id, version, mode, window_size, skipped, digest)
-        VALUES (%(owner)s, %(player)s, %(version)s, %(mode)s, %(size)s, %(skipped)s, %(digest)s)
+        INSERT INTO snapshots (owner_hash, player_id, version, mode, window_size, skipped, digest, source)
+        VALUES (%(owner)s, %(player)s, %(version)s, %(mode)s, %(size)s, %(skipped)s, %(digest)s, %(source)s)
         ON CONFLICT (owner_hash, digest) DO NOTHING RETURNING id
     """,
         params,
@@ -60,7 +66,7 @@ def save(db: Connection, owner: bytes, snapshot: Snapshot) -> tuple[int, bool]:
     params["id"] = row["id"]
     games = body["games"]
     params["ids"] = [game["sourceId"] for game in games]
-    params["hashes"] = [digest(game) for game in games]
+    params["hashes"] = [fingerprint(game) for game in games]
     params["games"] = Jsonb(games)
     # Insert in a consistent order even when concurrent windows order the same games differently.
     db.execute(
@@ -73,10 +79,10 @@ def save(db: Connection, owner: bytes, snapshot: Snapshot) -> tuple[int, bool]:
     )
     db.execute(
         """
-        INSERT INTO game_analyses (owner_hash, player_id, version, mode, game_id, digest,
+        INSERT INTO game_analyses (owner_hash, player_id, version, mode, game_id, digest, source,
                                    color, played_at, rating, outcome, positions, evaluations, evidence)
         SELECT %(owner)s, %(player)s, %(version)s, %(mode)s, g.id,
-               (%(hashes)s::bytea[])[ordinal], item->>'color',
+               (%(hashes)s::bytea[])[ordinal], %(source)s, item->>'color',
                to_timestamp((item->>'playedAt')::double precision / 1000),
                (item->>'rating')::int, item->>'outcome', (item->>'positions')::int,
                (item->>'evaluations')::int,
@@ -115,10 +121,10 @@ def list_history(db, owner, platform, handle, mode, size, before, take):
     # Bound the page before counting games. Keep the heavier JSON evidence off this path.
     return db.execute(
         """
-        SELECT s.id, s.saved_at AS "savedAt", s.skipped, stats.*,
+        SELECT s.id, s.source, s.saved_at AS "savedAt", s.skipped, stats.*,
             (SELECT jsonb_object_agg(skill, score) FROM skill_scores WHERE snapshot_id = s.id) AS scores
         FROM (
-            SELECT id, saved_at, skipped FROM snapshots
+            SELECT id, source, saved_at, skipped FROM snapshots
             WHERE owner_hash = %s AND player_id = (
                 SELECT id FROM players WHERE platform = %s AND handle = %s
             ) AND version = %s AND mode = %s AND window_size = %s AND id < %s
@@ -142,7 +148,7 @@ def list_history(db, owner, platform, handle, mode, size, before, take):
 def detail(db, owner, snapshot_id):
     row = db.execute(
         """
-        SELECT s.id, p.platform AS "platformId", p.handle AS username, s.mode,
+        SELECT s.id, s.source, p.platform AS "platformId", p.handle AS username, s.mode,
                s.window_size AS "limit", s.version, s.saved_at AS "savedAt", s.skipped,
                (SELECT jsonb_object_agg(skill, score) FROM skill_scores WHERE snapshot_id = s.id) AS scores
         FROM snapshots s JOIN players p ON p.id = s.player_id

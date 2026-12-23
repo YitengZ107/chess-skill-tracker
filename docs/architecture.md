@@ -2,14 +2,11 @@
 
 ## Review and decisions
 
-At a90ea04 the sample dashboard and the live fingerprint take different paths.
-Only the latter should write history. The query string already identifies the platform,
-handle, speed and window. `analysisSession.js` multiplexes workers across modes.
-`analysisCache.js` stores 24 summaries for one hour, with an in-memory fallback.
-`playerApi.js` uses serial archive reads, bounded retries and an NDJSON export.
-It discards stable provider IDs. Replay drops the association with the source
-game when a bad PGN is skipped. The worker publishes totals and drops individual
-contributions. The old interface-first PROJECT_SPEC predates the live engine.
+[History](phase-1.md) and [server execution](phase-2.md) are implemented.
+Phase 3 is next. Only live profiles write history. The query string identifies
+the platform, handle, speed and window. `analysisSession.js` tracks work across
+modes. `analysisCache.js` stores 24 summaries for one hour with an in-memory
+fallback. Both engine paths retain the provider ID through PGN replay.
 
 Keep Vite, React, the existing dashboard, and Stockfish 19 Lite. Keep a static
 Vercel deployment viable with no backend configured. Add a **modular monolith**
@@ -25,14 +22,18 @@ is still only one implementation of chess scoring.
 flowchart LR
     Providers[Chess.com / Lichess] --> Worker[Browser worker + WASM]
     Worker --> UI[React + local cache]
-    UI -->|optional history| API[FastAPI]
+    UI -->|history and jobs| API[FastAPI]
     API --> SQL[(PostgreSQL)]
-    API -. jobs .-> Broker[(Redis)]
-    Broker -. delivery .-> Tasks[Celery workers]
-    Tasks -. shared JS evaluator .-> SQL
+    SQL -->|outbox| Dispatcher
+    Dispatcher -->|job ID| Broker[(Redis)]
+    Broker --> Tasks[Celery worker]
+    Tasks --> Engine[Node + Stockfish WASM]
+    Providers --> Engine
+    Engine -->|progress and evidence| Tasks
+    Tasks --> SQL
 ```
 
-The solid path is the first release. Make history opt-in per deployment.
+The Compose stack enables history and jobs. The static deployment can run independently.
 Persist only complete live results. Use a random browser key for private history
 until accounts exist. A username identifies a public chess handle and conveys
 no ownership. Browser results can be fabricated, so isolate their evidence,
@@ -50,6 +51,9 @@ client can supply a trusted provenance flag.
 | snapshots | Point-in-time player statistics for a mode and requested window. Deduplicate exact resubmissions within a browser. Index the history filter columns followed by the newest ID. |
 | snapshot_games | Ordered many-to-many link from snapshots to game analyses. A game can be reused in overlapping windows. |
 | skill_scores | One row per snapshot and skill. SQL NULL means insufficient evidence. Zero is a measured score. |
+| analysis_jobs | Browser-scoped requests, progress, deadlines, worker leases and completed snapshot references. |
+| job_outbox | One pending delivery per queued job, retained until a worker claims it. |
+| provider_limits | Shared cooldown for each public game provider. |
 
 Use relational columns for identities, foreign keys, filters, and chart values.
 Use versioned JSONB for the internal evidence structure that changes with the

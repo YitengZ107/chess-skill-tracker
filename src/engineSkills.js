@@ -166,7 +166,7 @@ export async function analyzeEngineSkills(games, evaluate, onProgress = () => {}
     const sample = { skills: totals, tactics: gameTactics, ...tacticalEvidence }
     samples.push(sample)
     onGame?.(sample, index)
-    onProgress(index + 1)
+    await onProgress(index + 1)
   }
   return summarizeEngine(samples)
 }

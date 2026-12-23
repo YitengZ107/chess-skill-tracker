@@ -245,3 +245,109 @@ test('an earlier save failure cannot overwrite a newer complete analysis', async
   assert.equal(panels.get(key).saved.result.tactics.score, 75)
   assert.equal(panels.get(key).syncFailed, false)
 })
+
+function serverSession(overrides = {}) {
+  let pending
+  const calls = []
+  const state = { ...blitz, id: 'job', state: 'queued' }
+  const history = {
+    list: async () => ({ items: [] }),
+    load: async () => ({ key, source: 'server', result: complete(94), savedAt: 1 }),
+    save: async () => calls.push('upload'),
+    jobs: {
+      pending: () => pending,
+      start: async () => { calls.push('start'); pending = state.id; return state },
+      read: async () => { calls.push('poll'); return state },
+      cancel: async () => { calls.push('cancel'); return { ...state, state: 'cancelled' } },
+      forget: () => { pending = null },
+      ...overrides,
+    },
+  }
+  return { ...setupSession(history), history, calls, state }
+}
+
+test('server refresh survives navigation, wins over a fresh cached result and never reuploads', async () => {
+  const { session, cache, panels, workers, calls, state } = serverSession()
+  cache.save(key, complete(28))
+  session.load(blitz, { refresh: true })
+  await settled()
+  assert.equal(panels.get(key).update.status, 'queued')
+  session.dispose()
+  const finished = Date.now() - 30_000
+  Object.assign(state, { state: 'completed', snapshotId: 7, updatedAt: new Date(finished).toISOString() })
+  session.load(blitz)
+  await settled()
+  assert.deepEqual(calls, ['start', 'poll'])
+  assert.equal(workers.length, 0)
+  assert.equal(cache.read(key).result.tactics.score, 94)
+  assert.equal(cache.read(key).savedAt, finished)
+  assert.equal(panels.get(key).saved.result.tactics.score, 94)
+})
+
+test('progress and cancellation preserve the old chart and discard a late progress response', async () => {
+  const reading = Promise.withResolvers()
+  const { session, panels, cache, workers, calls, state } = serverSession({ read: () => reading.promise })
+  cache.save(key, complete(33))
+  Object.assign(state, { state: 'running', total: 28, evaluated: 6, skipped: 2 })
+  session.load(blitz, { refresh: true })
+  await settled()
+  assert.equal(panels.get(key).update.evaluated, 6)
+  assert.equal(panels.get(key).update.analyzed, 28)
+  session.dispose()
+  session.load(blitz)
+  await settled()
+  await session.cancel(blitz)
+  reading.resolve(state)
+  await settled()
+  assert.deepEqual(calls, ['start', 'cancel'])
+  assert.equal(panels.get(key).update.status, 'cancelled')
+  assert.equal(cache.read(key).result.tactics.score, 33)
+  assert.equal(workers.length, 0)
+})
+
+test('a completed job reopened days later stays visible while a fresh run starts', async () => {
+  const { session, panels, calls } = serverSession({
+    read: async () => ({ ...blitz, id: 'job', state: 'completed', snapshotId: 7, updatedAt: new Date(1).toISOString() }),
+  })
+  session.load(blitz)
+  await settled()
+  session.dispose()
+  session.load(blitz)
+  await settled()
+  assert.deepEqual(calls, ['start', 'start'])
+  assert.equal(panels.get(key).saved.result.tactics.score, 94)
+  assert.equal(panels.get(key).update.status, 'queued')
+  session.dispose()
+})
+
+test('unavailable submission falls back locally, while an accepted job stays on the server', async () => {
+  const offline = async () => { throw new Error('offline') }
+  const initial = serverSession({ start: offline })
+  initial.session.load(blitz)
+  await settled()
+  assert.equal(initial.workers.length, 1)
+  assert.equal(initial.panels.get(key).update.fallback, true)
+  initial.session.dispose()
+  const running = serverSession({ read: offline })
+  running.session.load(blitz)
+  await settled()
+  running.session.dispose()
+  running.session.load(blitz)
+  await settled()
+  assert.equal(running.workers.length, 0)
+  assert.equal(running.panels.get(key).update.status, 'reconnecting')
+  running.session.dispose()
+})
+
+test('an empty or failed server job never stores an incomplete chart', async () => {
+  for (const [state, status] of [['completed', 'empty'], ['failed', 'error']]) {
+    const { session, panels, cache, history } = serverSession({
+      start: async () => ({ ...blitz, id: 'job', state, snapshotId: null }),
+    })
+    session.load(blitz)
+    await settled()
+    assert.equal(panels.get(key).update.status, status)
+    assert.equal(cache.read(key), undefined)
+    assert.equal(history.jobs.pending(key), null)
+  }
+})

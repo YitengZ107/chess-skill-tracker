@@ -5,3 +5,12 @@
 !vite.config.js
 !src/
 !public/
+!backend/
+backend/*
+!backend/tracker/
+!backend/requirements.txt
+!scripts/
+scripts/*
+!scripts/server-analysis.js
+!scripts/stockfish-thread.cjs
+**/__pycache__/

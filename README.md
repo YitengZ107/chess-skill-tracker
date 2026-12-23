@@ -5,7 +5,7 @@ ChessTracker analyzes a player’s recent games to build a skill radar and a pla
 Player search imports completed rated games from Chess.com and Lichess.
 The labeled sample profile previews the eight skill axes and seven playstyle measures.
 
-## Run with analysis history
+## Run with background analysis and history
 
 With Docker Compose v2 installed, start the development stack from the repository root.
 
@@ -13,20 +13,25 @@ With Docker Compose v2 installed, start the development stack from the repositor
 docker compose up --build
 ```
 
-Open [ChessTracker](http://127.0.0.1:5174), find a real player and let an analysis
-finish. Select **History** to reopen an earlier window. **Back to latest** returns
+Open [ChessTracker](http://127.0.0.1:5174), find a real player and open their profile.
+Once the server accepts a job, close the tab and revisit the same profile, speed
+and game window to see progress or the finished chart. **Cancel analysis** stops
+the job. Select **History** to reopen an earlier window. **Back to latest** returns
 to the current chart. A browser key grants access across visits from this site
 in the same browser profile. Clearing site storage loses that access.
 The sample dashboard never uploads results.
 
-PostgreSQL uses a persistent volume. Alembic runs before FastAPI starts.
+PostgreSQL keeps jobs and results on a persistent volume. FastAPI and a dispatcher
+queue work through Redis. A Celery worker runs the shared JavaScript scorer and
+Stockfish engine. Alembic migrates the database before the services start.
 The [local API reference](http://127.0.0.1:8000/docs) describes the request and
 response shapes. Run `docker compose down` to stop the stack and retain the history.
 
-See the [architecture and seven-phase roadmap](docs/architecture.md) and
+See the [Phase 2 walkthrough and verification guide](docs/phase-2.md),
+[architecture and seven-phase roadmap](docs/architecture.md) and
 [Phase 1 guide, tests and measured baselines](docs/phase-1.md).
 
-## Run in VS Code
+## Run the browser-only version in VS Code
 
 Requires Node.js 22.12+ (Node.js 24 is used on this workstation).
 
@@ -53,8 +58,9 @@ up to 30 games by default in the selected time control. Use the game window
 control to request up to 100 or 300 games.
 
 Switching between Rapid, Blitz and Bullet keeps any analysis already running
-for the same player and game window. Changing the player or window, or
-leaving the profile, stops unfinished work.
+for the same player and game window. In browser-only mode, changing the player
+or window, or leaving the profile, stops unfinished work. The Compose stack
+keeps accepted jobs running independently of the tab.
 
 ChessTracker reuses completed results for one hour after analysis. Select
 **Refresh** to check for new games sooner. The current chart stays visible
@@ -65,7 +71,8 @@ unavailable, results can still be reused until the page reloads.
 
 ## How live decisions are graded
 
-Stockfish.js 19 Lite runs locally in a single-threaded WebAssembly worker.
+Stockfish.js 19 Lite runs in a single-threaded WebAssembly worker in the
+browser or on the server. Both paths use the same grading functions.
 For each eligible position before the player's move, a 6,000-node search
 scans up to three candidate lines. A 24,000-node search checks qualifying
 positions again and determines which skills apply. The same search serves
@@ -210,12 +217,12 @@ src/analysisWorker.js  Game import and analysis off the browser's main thread
 src/analysisSession.js  In-progress analysis by time control
 src/analysisCache.js   Completed results and expiration in browser storage
 src/analysisEvidence.js  Per-game evidence and reconstruction of saved results
-src/analysisHistory.js   Optional history API client
+src/analysisHistory.js   History and job API client
 src/HistoryPicker.jsx    Previous analyses for the selected player, speed and window
-backend/tracker/    FastAPI endpoints, validation and PostgreSQL queries
+backend/tracker/    FastAPI, PostgreSQL, dispatcher and Celery worker
 backend/migrations/ Alembic database revisions
 backend/tests/      Contract, integration and storage performance tests
-scripts/            Engine benchmark and local HTTP smoke test
+scripts/            Node engine runner, benchmark and end-to-end checks
 src/styles.css    Responsive design system
 tests/            Node.js built-in tests
 PROJECT_SPEC.md   Product requirements and implementation phases
@@ -225,8 +232,9 @@ PROJECT_SPEC.md   Product requirements and implementation phases
 
 ## Next implementation phase
 
-Phase 2 adds durable server jobs with progress and cancellation. Phase 1 keeps
-Stockfish in the browser. An unfinished analysis still stops on navigation away.
+Phase 3 will reuse compatible per-game server evidence when the window shifts.
+Phase 2 deduplicates identical active requests for the same browser. A new
+refresh after completion still analyzes the entire window.
 The [Stockfish.js release and corresponding source](https://github.com/nmrugg/stockfish.js/releases/tag/v19.0.2)
 are also recorded with the assets in `public/stockfish`.
 
@@ -234,6 +242,6 @@ See [PROJECT_SPEC.md](PROJECT_SPEC.md) for the recovered product direction and s
 
 ## Tooling
 
-React, Vite, JavaScript, CSS, Lucide icons, and Node.js's built-in test runner. The default static build runs independently. Set `VITE_HISTORY_API` at build time to enable FastAPI and PostgreSQL history. The Walnut & Brass theme uses Garamond for display text and a system sans serif for small controls and descriptions. The app bundles regular and italic EB Garamond through Fontsource for devices without Garamond. See the [font license](public/licenses/eb-garamond.txt).
+React, Vite, JavaScript, CSS, Lucide icons, Node.js tests and Playwright power the frontend and its checks. The default static build runs independently. Set `VITE_HISTORY_API` to enable history. Set `VITE_ANALYSIS_JOBS=1` as well for a deployment with [server workers](docs/phase-2.md). The Walnut & Brass theme uses Garamond for display text and a system sans serif for small controls and descriptions. The app bundles regular and italic EB Garamond through Fontsource for devices without Garamond. See the [font license](public/licenses/eb-garamond.txt).
 
 References: [React's Vite setup](https://react.dev/learn/build-a-react-app-from-scratch), [Vite documentation](https://vite.dev/guide/).

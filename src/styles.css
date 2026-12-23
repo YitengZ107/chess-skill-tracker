@@ -875,6 +875,7 @@ h1 {
   accent-color: var(--brass);
 }
 .live-retry { margin-top: 12px; }
+.live-retry + .live-retry { margin-left: 10px; }
 
 .playstyle-panel { padding: 21px 22px 25px; }
 .playstyle-panel .text-button { flex-shrink: 0; font-size: 0.8125rem; }

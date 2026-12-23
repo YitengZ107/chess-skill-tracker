@@ -46,6 +46,7 @@ export function HistoryPicker({ history, request, onSelect }) {
             {page.items.map(item => (
               <option key={item.id} value={item.id}>
                 {new Date(item.savedAt).toLocaleString()} · {item.analyzed} games
+                {item.source === 'server' ? ' · Server' : ' · Browser'}
                 {item.rating != null && ` · Rated ${item.rating}`}
                 {item.wins + item.draws + item.losses === item.analyzed &&
                   ` · ${item.wins}W ${item.draws}D ${item.losses}L`}
